@@ -11,6 +11,7 @@ import {
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { getUserProfile, createUserProfile } from "@/lib/firestore";
+import { initMessaging } from "@/lib/messaging";
 
 export interface NocheCeroUser {
   uid: string;
@@ -73,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch {
           setUser(firebaseUserToNocheCero(fbUser, null));
         }
+        initMessaging(fbUser.uid);
       } else {
         setFirebaseUser(null);
         setUser(null);
