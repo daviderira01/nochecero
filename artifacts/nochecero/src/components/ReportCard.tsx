@@ -1,10 +1,9 @@
 import React from "react";
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
-import { MapPin, Clock, ThumbsUp } from "lucide-react";
+import { MapPin, Clock, CheckCircle, AlertCircle } from "lucide-react";
 import { getIncidentConfig } from "@/utils/incidentTypes";
-import { VerificationBadge } from "@/components/VerificationBadge";
-import type { Report } from "@workspace/api-client-react";
+import type { Report } from "@/lib/firestore";
 
 interface Props {
   report: Report;
@@ -40,12 +39,19 @@ export function ReportCard({ report }: Props) {
               <span className={`text-xs font-semibold uppercase tracking-wide ${config.color}`}>
                 {t(`incident_types.${report.incidentType}`, report.incidentType)}
               </span>
-              <span className={`text-xs px-2 py-0.5 rounded font-medium ${
-                report.status === "verified" ? "bg-green-900/60 text-green-400" :
-                report.status === "pending" ? "bg-yellow-900/60 text-yellow-400" :
-                "bg-gray-900/60 text-gray-400"
-              }`} data-testid={`status-report-${report.id}`}>
-                {report.status}
+              <span
+                className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded font-medium ${
+                  report.verified
+                    ? "bg-green-900/60 text-green-400"
+                    : "bg-yellow-900/60 text-yellow-400"
+                }`}
+                data-testid={`status-report-${report.id}`}
+              >
+                {report.verified ? (
+                  <><CheckCircle className="w-3 h-3" /> verified</>
+                ) : (
+                  <><AlertCircle className="w-3 h-3" /> pending</>
+                )}
               </span>
             </div>
             <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors truncate" data-testid={`text-title-${report.id}`}>
@@ -65,14 +71,24 @@ export function ReportCard({ report }: Props) {
                 <Clock className="w-3 h-3" />
                 {timeAgo(report.createdAt)}
               </span>
-              <span className="flex items-center gap-1">
-                <ThumbsUp className="w-3 h-3" />
-                {report.upvotes}
-              </span>
-              <VerificationBadge level={report.verificationLevel} />
+              {report.reporterName && (
+                <span className="truncate">{report.reporterName}</span>
+              )}
             </div>
           </div>
         </div>
+        {report.mediaUrls.length > 0 && (
+          <div className="flex gap-2 mt-3 overflow-x-auto">
+            {report.mediaUrls.slice(0, 3).map((url, i) => (
+              <img
+                key={i}
+                src={url}
+                alt=""
+                className="h-16 w-24 object-cover rounded-md flex-shrink-0 border border-border"
+              />
+            ))}
+          </div>
+        )}
       </div>
     </Link>
   );

@@ -1,17 +1,18 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocation } from "wouter";
-import { MapPin, Navigation, FileText, CheckCircle } from "lucide-react";
+import { MapPin, Navigation, FileText, CheckCircle, Camera, X, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { INCIDENT_CONFIGS } from "@/utils/incidentTypes";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCreateReport } from "@workspace/api-client-react";
+import { createReport } from "@/lib/firestore";
+import { uploadReportPhoto } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 
 const TYPES = Object.keys(INCIDENT_CONFIGS) as Array<keyof typeof INCIDENT_CONFIGS>;
@@ -19,7 +20,11 @@ const TYPES = Object.keys(INCIDENT_CONFIGS) as Array<keyof typeof INCIDENT_CONFI
 const schema = z.object({
   title: z.string().min(5, "Mínimo 5 caracteres").max(200),
   description: z.string().optional(),
-  incidentType: z.enum(["homicide", "massacre", "explosive", "drone_attack", "armed_confrontation", "kidnapping", "extortion", "infrastructure_attack", "armed_strike", "displacement"]),
+  incidentType: z.enum([
+    "homicide", "massacre", "explosive", "drone_attack",
+    "armed_confrontation", "kidnapping", "extortion",
+    "infrastructure_attack", "armed_strike", "displacement",
+  ]),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
   locationName: z.string().optional(),
@@ -35,9 +40,12 @@ export default function Report() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [locating, setLocating] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-
-  const createReport = useCreateReport();
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -68,27 +76,60 @@ export default function Report() {
     );
   };
 
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (photos.length + files.length > 5) {
+      toast({ title: "Máximo 5 fotos por reporte", variant: "destructive" });
+      return;
+    }
+    setPhotos((prev) => [...prev, ...files]);
+    const newPreviews = files.map((f) => URL.createObjectURL(f));
+    setPhotoPreviews((prev) => [...prev, ...newPreviews]);
+  };
+
+  const removePhoto = (idx: number) => {
+    URL.revokeObjectURL(photoPreviews[idx]);
+    setPhotos((prev) => prev.filter((_, i) => i !== idx));
+    setPhotoPreviews((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const onSubmit = async (data: FormData) => {
-    const { anonymous, ...rest } = data;
-    createReport.mutate(
-      {
-        data: {
-          ...rest,
-          reporterName: anonymous ? "Anónimo" : data.reporterName,
-          reporterId: anonymous ? null : (user?.id ?? null),
-          mediaUrls: [],
+    setSubmitting(true);
+    try {
+      const tempId = `tmp_${Date.now()}`;
+      let mediaUrls: string[] = [];
+
+      if (photos.length > 0) {
+        const urls: string[] = [];
+        for (let i = 0; i < photos.length; i++) {
+          const url = await uploadReportPhoto(photos[i], tempId, (pct) => {
+            setUploadProgress(Math.round(((i + pct / 100) / photos.length) * 100));
+          });
+          urls.push(url);
         }
-      },
-      {
-        onSuccess: () => {
-          setSubmitted(true);
-          toast({ title: "Reporte enviado exitosamente" });
-        },
-        onError: () => {
-          toast({ title: "Error al enviar el reporte", variant: "destructive" });
-        },
+        mediaUrls = urls;
       }
-    );
+
+      await createReport({
+        title: data.title,
+        description: data.description ?? "",
+        incidentType: data.incidentType,
+        lat: data.lat,
+        lng: data.lng,
+        locationName: data.locationName ?? "",
+        reporterName: data.anonymous ? "Anónimo" : data.reporterName,
+        reporterId: data.anonymous ? null : (user?.uid ?? null),
+        mediaUrls,
+      });
+
+      setSubmitted(true);
+      toast({ title: "Reporte enviado exitosamente" });
+    } catch {
+      toast({ title: "Error al enviar el reporte. Intente de nuevo.", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+      setUploadProgress(0);
+    }
   };
 
   if (submitted) {
@@ -98,8 +139,20 @@ export default function Report() {
         <h2 className="text-2xl font-bold mb-2" data-testid="text-submit-success">Reporte enviado</h2>
         <p className="text-muted-foreground mb-6">Tu reporte ha sido recibido y está siendo procesado.</p>
         <div className="flex gap-4 justify-center">
-          <Button onClick={() => setSubmitted(false)} data-testid="button-new-report">Nuevo Reporte</Button>
-          <Button variant="outline" onClick={() => setLocation("/feed")} data-testid="button-go-feed">Ver Feed</Button>
+          <Button
+            onClick={() => {
+              setSubmitted(false);
+              setPhotos([]);
+              setPhotoPreviews([]);
+              form.reset();
+            }}
+            data-testid="button-new-report"
+          >
+            Nuevo Reporte
+          </Button>
+          <Button variant="outline" onClick={() => setLocation("/feed")} data-testid="button-go-feed">
+            Ver Feed
+          </Button>
         </div>
       </div>
     );
@@ -141,9 +194,6 @@ export default function Report() {
               );
             })}
           </div>
-          {form.formState.errors.incidentType && (
-            <p className="text-xs text-destructive mt-1">{form.formState.errors.incidentType.message}</p>
-          )}
         </div>
 
         {/* Title */}
@@ -170,6 +220,61 @@ export default function Report() {
             {...form.register("description")}
             data-testid="input-description"
           />
+        </div>
+
+        {/* Photos */}
+        <div>
+          <Label className="text-sm font-semibold uppercase tracking-wide mb-3 block flex items-center gap-2">
+            <Camera className="w-4 h-4" />
+            Fotos (máx. 5)
+          </Label>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={handlePhotoChange}
+          />
+          {photoPreviews.length > 0 && (
+            <div className="grid grid-cols-3 gap-2 mb-3">
+              {photoPreviews.map((src, idx) => (
+                <div key={idx} className="relative rounded-lg overflow-hidden aspect-square border border-border">
+                  <img src={src} alt="" className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(idx)}
+                    className="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 text-white hover:bg-black/80"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {photos.length < 5 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => fileRef.current?.click()}
+              data-testid="button-add-photos"
+            >
+              <Upload className="w-4 h-4 mr-2" />
+              Agregar Fotos
+            </Button>
+          )}
+          {uploadProgress > 0 && uploadProgress < 100 && (
+            <div className="mt-2">
+              <div className="h-1.5 bg-border rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-primary transition-all"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">Subiendo fotos... {uploadProgress}%</p>
+            </div>
+          )}
         </div>
 
         {/* Location */}
@@ -251,10 +356,14 @@ export default function Report() {
           type="submit"
           size="lg"
           className="bg-primary hover:bg-primary/90 text-white font-bold"
-          disabled={createReport.isPending}
+          disabled={submitting}
           data-testid="button-submit-report"
         >
-          {createReport.isPending ? "Enviando..." : "Enviar Reporte"}
+          {submitting
+            ? uploadProgress > 0
+              ? `Subiendo fotos ${uploadProgress}%...`
+              : "Enviando..."
+            : "Enviar Reporte"}
         </Button>
       </form>
     </div>

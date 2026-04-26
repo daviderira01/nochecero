@@ -1,32 +1,131 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import type { UserProfile } from "@workspace/api-client-react";
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
+  signOut,
+  createUserWithEmailAndPassword,
+  updateProfile,
+  User,
+} from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { getUserProfile, createUserProfile } from "@/lib/firestore";
+
+export interface NocheCeroUser {
+  uid: string;
+  id: string;
+  email: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  zone: string;
+  verificationLevel: "anonymous" | "verified_citizen" | "verified_journalist" | "official_source";
+  reputationScore: number;
+  totalReports: number;
+  verifiedReports: number;
+  language: string;
+  createdAt: string;
+}
 
 interface AuthContextType {
-  user: UserProfile | null;
-  login: (user: UserProfile) => void;
-  logout: () => void;
+  user: NocheCeroUser | null;
+  firebaseUser: User | null;
+  loading: boolean;
+  loginWithEmail: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
+  registerWithEmail: (email: string, password: string, displayName: string) => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    const saved = localStorage.getItem("nochecero_user");
-    return saved ? JSON.parse(saved) : null;
-  });
+const googleProvider = new GoogleAuthProvider();
 
-  const login = (newUser: UserProfile) => {
-    setUser(newUser);
-    localStorage.setItem("nochecero_user", JSON.stringify(newUser));
+function firebaseUserToNocheCero(fbUser: User, profile?: Record<string, unknown> | null): NocheCeroUser {
+  return {
+    uid: fbUser.uid,
+    id: fbUser.uid,
+    email: fbUser.email,
+    displayName: (profile?.displayName as string) ?? fbUser.displayName ?? "Ciudadano",
+    avatarUrl: (profile?.avatarUrl as string) ?? fbUser.photoURL ?? null,
+    zone: (profile?.zone as string) ?? "Colombia",
+    verificationLevel: (profile?.verificationLevel as NocheCeroUser["verificationLevel"]) ?? "anonymous",
+    reputationScore: (profile?.reputationScore as number) ?? 0,
+    totalReports: (profile?.totalReports as number) ?? 0,
+    verifiedReports: (profile?.verifiedReports as number) ?? 0,
+    language: (profile?.language as string) ?? "es",
+    createdAt: (profile?.createdAt as string) ?? new Date().toISOString(),
+  };
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<NocheCeroUser | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (fbUser) {
+        setFirebaseUser(fbUser);
+        try {
+          const profile = await getUserProfile(fbUser.uid);
+          setUser(firebaseUserToNocheCero(fbUser, profile));
+        } catch {
+          setUser(firebaseUserToNocheCero(fbUser, null));
+        }
+      } else {
+        setFirebaseUser(null);
+        setUser(null);
+      }
+      setLoading(false);
+    });
+    return unsub;
+  }, []);
+
+  const loginWithEmail = async (email: string, password: string) => {
+    const cred = await signInWithEmailAndPassword(auth, email, password);
+    const profile = await getUserProfile(cred.user.uid);
+    setUser(firebaseUserToNocheCero(cred.user, profile));
   };
 
-  const logout = () => {
+  const loginWithGoogle = async () => {
+    const cred = await signInWithPopup(auth, googleProvider);
+    let profile = await getUserProfile(cred.user.uid);
+    if (!profile) {
+      await createUserProfile(cred.user.uid, {
+        displayName: cred.user.displayName ?? "Usuario",
+        email: cred.user.email ?? "",
+        avatarUrl: cred.user.photoURL ?? null,
+        zone: "Colombia",
+        language: "es",
+      });
+      profile = await getUserProfile(cred.user.uid);
+    }
+    setUser(firebaseUserToNocheCero(cred.user, profile));
+  };
+
+  const registerWithEmail = async (email: string, password: string, displayName: string) => {
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    await updateProfile(cred.user, { displayName });
+    await createUserProfile(cred.user.uid, {
+      displayName,
+      email,
+      avatarUrl: null,
+      zone: "Colombia",
+      language: "es",
+    });
+    const profile = await getUserProfile(cred.user.uid);
+    setUser(firebaseUserToNocheCero(cred.user, profile));
+  };
+
+  const logout = async () => {
+    await signOut(auth);
     setUser(null);
-    localStorage.removeItem("nochecero_user");
+    setFirebaseUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ user, firebaseUser, loading, loginWithEmail, loginWithGoogle, registerWithEmail, logout }}>
       {children}
     </AuthContext.Provider>
   );

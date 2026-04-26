@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "./contexts/AuthContext";
 import { Layout } from "./components/Layout";
+import { seedFirestore } from "@/lib/firestore";
 import "./i18n";
 import "leaflet/dist/leaflet.css";
 
@@ -59,6 +60,7 @@ function AppRouter() {
 function App() {
   useEffect(() => {
     document.documentElement.classList.add("dark");
+    seedFirestore().catch(console.error);
   }, []);
 
   return (

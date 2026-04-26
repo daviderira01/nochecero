@@ -4,10 +4,7 @@ import { Map, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { INCIDENT_CONFIGS } from "@/utils/incidentTypes";
-import {
-  useGetHeatmapData,
-  getGetHeatmapDataQueryKey,
-} from "@workspace/api-client-react";
+import { useAllReportsForMap } from "@/lib/firestore";
 
 const TYPES = Object.keys(INCIDENT_CONFIGS) as Array<keyof typeof INCIDENT_CONFIGS>;
 
@@ -16,9 +13,7 @@ export default function MapPage() {
   const [selectedTypes, setSelectedTypes] = useState<Set<string>>(new Set(TYPES));
   const [MapComponents, setMapComponents] = useState<any>(null);
 
-  const { data: heatmap, isLoading } = useGetHeatmapData({
-    query: { queryKey: getGetHeatmapDataQueryKey() },
-  });
+  const { reports, loading } = useAllReportsForMap();
 
   useEffect(() => {
     Promise.all([
@@ -47,7 +42,7 @@ export default function MapPage() {
     });
   };
 
-  const filteredPoints = heatmap?.points?.filter((p) => selectedTypes.has(p.incidentType)) ?? [];
+  const filteredPoints = reports.filter((r) => selectedTypes.has(r.incidentType));
 
   return (
     <div className="flex flex-col h-[calc(100vh-64px)]">
@@ -80,7 +75,7 @@ export default function MapPage() {
       </div>
 
       <div className="flex-1 relative">
-        {(isLoading || !MapComponents) ? (
+        {(loading || !MapComponents) ? (
           <div className="absolute inset-0 flex items-center justify-center bg-card/50">
             <Skeleton className="w-full h-full" />
           </div>
@@ -110,7 +105,7 @@ function LeafletMap({ MapComponents, points, t }: { MapComponents: any; points: 
         const config = INCIDENT_CONFIGS[point.incidentType as keyof typeof INCIDENT_CONFIGS];
         return (
           <CircleMarker
-            key={i}
+            key={point.id ?? i}
             center={[point.lat, point.lng]}
             radius={8}
             pathOptions={{
@@ -121,10 +116,12 @@ function LeafletMap({ MapComponents, points, t }: { MapComponents: any; points: 
             }}
           >
             <Popup>
-              <div className="text-xs">
+              <div style={{ fontSize: 12, color: "#111" }}>
                 <strong>{t(`incident_types.${point.incidentType}`)}</strong>
                 <br />
-                {point.lat.toFixed(4)}, {point.lng.toFixed(4)}
+                {point.title}
+                <br />
+                <span style={{ color: "#666" }}>{point.locationName ?? `${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}`}</span>
               </div>
             </Popup>
           </CircleMarker>

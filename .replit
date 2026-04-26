@@ -21,3 +21,25 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
+
+[[ports]]
+localPort = 8080
+externalPort = 8080
+
+[[ports]]
+localPort = 8081
+externalPort = 8081
+
+[[ports]]
+localPort = 24376
+externalPort = 80
+
+[userenv]
+
+[userenv.shared]
+VITE_FIREBASE_AUTH_DOMAIN = "nochecero.firebaseapp.com"
+VITE_FIREBASE_PROJECT_ID = "nochecero"
+VITE_FIREBASE_STORAGE_BUCKET = "nochecero.firebasestorage.app"
+VITE_FIREBASE_MESSAGING_SENDER_ID = "998893041380"
+VITE_FIREBASE_APP_ID = "1:998893041380:web:e04daf5e7d10456dd5def1"
+VITE_FIREBASE_MEASUREMENT_ID = "G-KK7NT4QGZF"

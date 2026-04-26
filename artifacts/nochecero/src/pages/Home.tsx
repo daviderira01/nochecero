@@ -6,33 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getIncidentConfig } from "@/utils/incidentTypes";
 import { ReportCard } from "@/components/ReportCard";
-import {
-  useGetStatsSummary,
-  useGetStatsByType,
-  useGetRecentReports,
-  getGetStatsSummaryQueryKey,
-  getGetStatsByTypeQueryKey,
-  getGetRecentReportsQueryKey,
-} from "@workspace/api-client-react";
+import { useStats, useRecentReports } from "@/lib/firestore";
 
 export default function Home() {
   const { t } = useTranslation();
+  const { summary, byType, loading: statsLoading } = useStats();
+  const { reports: recent, loading: recentLoading } = useRecentReports(5);
 
-  const { data: summary, isLoading: summaryLoading } = useGetStatsSummary({
-    query: { queryKey: getGetStatsSummaryQueryKey() },
-  });
+  const topTypes = byType.slice(0, 6);
 
-  const { data: byType, isLoading: byTypeLoading } = useGetStatsByType(
-    { days: 30 },
-    { query: { queryKey: getGetStatsByTypeQueryKey({ days: 30 }) } },
-  );
-
-  const { data: recent, isLoading: recentLoading } = useGetRecentReports(
-    { limit: 5 },
-    { query: { queryKey: getGetRecentReportsQueryKey({ limit: 5 }) } },
-  );
-
-  const topTypes = byType?.counts?.slice(0, 6) ?? [];
 
   return (
     <div className="flex flex-col">
@@ -78,26 +60,26 @@ export default function Home() {
       <section className="border-b border-border bg-card/50 py-6">
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            {summaryLoading ? (
+            {statsLoading ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <Skeleton key={i} className="h-16 w-full" />
               ))
             ) : (
               <>
                 <div className="text-center" data-testid="stat-total-reports">
-                  <div className="text-3xl font-bold text-foreground">{summary?.totalReports ?? 0}</div>
+                  <div className="text-3xl font-bold text-foreground">{summary.totalReports}</div>
                   <div className="text-xs text-muted-foreground uppercase tracking-wide mt-1">{t("home.total_reports")}</div>
                 </div>
                 <div className="text-center" data-testid="stat-last-24h">
-                  <div className="text-3xl font-bold text-primary">{summary?.last24h ?? 0}</div>
+                  <div className="text-3xl font-bold text-primary">{summary.last24h}</div>
                   <div className="text-xs text-muted-foreground uppercase tracking-wide mt-1">{t("home.last_24h")}</div>
                 </div>
                 <div className="text-center" data-testid="stat-verified">
-                  <div className="text-3xl font-bold text-green-400">{summary?.verifiedReports ?? 0}</div>
+                  <div className="text-3xl font-bold text-green-400">{summary.verifiedReports}</div>
                   <div className="text-xs text-muted-foreground uppercase tracking-wide mt-1">{t("home.verified")}</div>
                 </div>
                 <div className="text-center" data-testid="stat-pending">
-                  <div className="text-3xl font-bold text-yellow-400">{summary?.pendingModeration ?? 0}</div>
+                  <div className="text-3xl font-bold text-yellow-400">{summary.pendingModeration}</div>
                   <div className="text-xs text-muted-foreground uppercase tracking-wide mt-1">Pendientes</div>
                 </div>
               </>
@@ -122,14 +104,14 @@ export default function Home() {
             <div className="flex flex-col gap-3">
               {recentLoading
                 ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
-                : recent?.reports?.length === 0
+                : recent.length === 0
                   ? (
                     <div className="text-center py-12 text-muted-foreground border border-border rounded-lg" data-testid="text-no-reports">
                       <AlertTriangle className="w-8 h-8 mx-auto mb-2 text-muted-foreground/50" />
                       No hay reportes recientes
                     </div>
                   )
-                  : recent?.reports?.map((r) => <ReportCard key={r.id} report={r} />)
+                  : recent.map((r) => <ReportCard key={r.id} report={r} />)
               }
             </div>
           </div>
@@ -140,7 +122,7 @@ export default function Home() {
               Por Tipo (30 días)
             </h2>
             <div className="flex flex-col gap-2">
-              {byTypeLoading
+              {statsLoading
                 ? Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)
                 : topTypes.length === 0
                   ? <div className="text-sm text-muted-foreground">Sin datos</div>

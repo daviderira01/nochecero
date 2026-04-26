@@ -5,27 +5,26 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ReportCard } from "@/components/ReportCard";
 import { INCIDENT_CONFIGS } from "@/utils/incidentTypes";
-import {
-  useListReports,
-  getListReportsQueryKey,
-} from "@workspace/api-client-react";
+import { useReports } from "@/lib/firestore";
 
 const TYPES = Object.keys(INCIDENT_CONFIGS) as Array<keyof typeof INCIDENT_CONFIGS>;
+const PAGE_SIZE = 20;
 
 export default function Feed() {
   const { t } = useTranslation();
   const [selectedType, setSelectedType] = useState<string | undefined>(undefined);
   const [page, setPage] = useState(0);
-  const limit = 20;
 
-  const { data, isLoading } = useListReports(
-    { limit, offset: page * limit, ...(selectedType ? { type: selectedType } : {}) },
-    { query: { queryKey: getListReportsQueryKey({ limit, offset: page * limit, type: selectedType }) } },
-  );
+  const { reports: all, loading } = useReports({ type: selectedType, pageSize: 200 });
 
-  const reports = data?.reports ?? [];
-  const total = data?.total ?? 0;
-  const totalPages = Math.ceil(total / limit);
+  const total = all.length;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const reports = all.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  const handleTypeFilter = (type?: string) => {
+    setSelectedType(type);
+    setPage(0);
+  };
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -43,7 +42,7 @@ export default function Feed() {
         <Button
           size="sm"
           variant={selectedType === undefined ? "default" : "outline"}
-          onClick={() => { setSelectedType(undefined); setPage(0); }}
+          onClick={() => handleTypeFilter(undefined)}
           className={selectedType === undefined ? "bg-primary text-white" : ""}
           data-testid="filter-all"
         >
@@ -57,7 +56,7 @@ export default function Feed() {
               key={type}
               size="sm"
               variant={selectedType === type ? "default" : "outline"}
-              onClick={() => { setSelectedType(type); setPage(0); }}
+              onClick={() => handleTypeFilter(type)}
               className={selectedType === type ? "bg-primary text-white" : ""}
               data-testid={`filter-${type}`}
             >
@@ -70,7 +69,7 @@ export default function Feed() {
 
       {/* Report list */}
       <div className="flex flex-col gap-3">
-        {isLoading
+        {loading
           ? Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
           : reports.length === 0
             ? (

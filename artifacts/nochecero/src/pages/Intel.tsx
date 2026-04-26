@@ -1,24 +1,13 @@
 import React, { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { Database, CheckCircle, Clock, Tag, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import {
-  useListIntel,
-  getListIntelQueryKey,
-} from "@workspace/api-client-react";
+import { useIntel } from "@/lib/firestore";
 
 export default function Intel() {
-  const { t } = useTranslation();
   const [onlyVerified, setOnlyVerified] = useState(false);
-
-  const { data, isLoading } = useListIntel(
-    { limit: 20, offset: 0, ...(onlyVerified ? { verified: true } : {}) },
-    { query: { queryKey: getListIntelQueryKey({ limit: 20, offset: 0, verified: onlyVerified || undefined }) } },
-  );
-
-  const entries = data?.entries ?? [];
+  const { entries, loading } = useIntel(onlyVerified);
 
   const credibilityColor = (score: number) => {
     if (score >= 75) return "text-green-400";
@@ -43,7 +32,7 @@ export default function Intel() {
           <Database className="w-6 h-6 text-primary" />
           Inteligencia Ciudadana
         </h1>
-        <span className="text-sm text-muted-foreground">{data?.total ?? 0} entradas</span>
+        <span className="text-sm text-muted-foreground">{entries.length} entradas</span>
       </div>
 
       <div className="flex gap-2 mb-6">
@@ -69,7 +58,7 @@ export default function Intel() {
       </div>
 
       <div className="flex flex-col gap-4">
-        {isLoading
+        {loading
           ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-32 w-full" />)
           : entries.length === 0
             ? (

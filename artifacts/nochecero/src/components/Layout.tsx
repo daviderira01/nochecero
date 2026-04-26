@@ -7,7 +7,7 @@ import { Button } from "./ui/button";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { t, i18n } = useTranslation();
-  const { user, logout } = useAuth();
+  const { user, logout, loading } = useAuth();
 
   const toggleLang = () => {
     const newLang = i18n.language === "es" ? "en" : "es";
@@ -58,7 +58,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     <User className="w-5 h-5" />
                   </Button>
                 </Link>
-                <Button variant="ghost" size="icon" onClick={logout} data-testid="button-logout">
+                <Button variant="ghost" size="icon" onClick={() => void logout()} data-testid="button-logout">
                   <LogOut className="w-5 h-5" />
                 </Button>
               </div>

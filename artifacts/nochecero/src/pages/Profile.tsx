@@ -1,33 +1,50 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useParams } from "wouter";
-import { useTranslation } from "react-i18next";
 import { User, Star, FileText, MapPin, Shield } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VerificationBadge } from "@/components/VerificationBadge";
 import { ReportCard } from "@/components/ReportCard";
-import {
-  useGetUser,
-  useGetUserReports,
-  getGetUserQueryKey,
-  getGetUserReportsQueryKey,
-} from "@workspace/api-client-react";
+import { getUserProfile, useReports } from "@/lib/firestore";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function Profile() {
-  const { t } = useTranslation();
   const params = useParams<{ id: string }>();
   const userId = params.id;
+  const { user: currentUser } = useAuth();
 
-  const { data: user, isLoading: userLoading } = useGetUser(userId, {
-    query: { enabled: !!userId, queryKey: getGetUserQueryKey(userId) },
-  });
+  const [profile, setProfile] = useState<Record<string, unknown> | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const { reports: allReports, loading: reportsLoading } = useReports({ pageSize: 200 });
 
-  const { data: userReports, isLoading: reportsLoading } = useGetUserReports(
-    userId,
-    { limit: 10 },
-    { query: { enabled: !!userId, queryKey: getGetUserReportsQueryKey(userId, { limit: 10 }) } },
+  useEffect(() => {
+    if (!userId) {
+      setProfileLoading(false);
+      return;
+    }
+    setProfileLoading(true);
+    getUserProfile(userId)
+      .then((p) => setProfile(p))
+      .catch(() => setProfile(null))
+      .finally(() => setProfileLoading(false));
+  }, [userId]);
+
+  const userReports = allReports.filter((r) => r.reporterId === userId).slice(0, 10);
+
+  const displayProfile = profile ?? (
+    currentUser?.uid === userId
+      ? {
+          displayName: currentUser.displayName,
+          avatarUrl: currentUser.avatarUrl,
+          zone: currentUser.zone,
+          verificationLevel: currentUser.verificationLevel,
+          reputationScore: currentUser.reputationScore,
+          totalReports: currentUser.totalReports,
+          verifiedReports: currentUser.verifiedReports,
+        }
+      : null
   );
 
-  if (userLoading) {
+  if (profileLoading) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-3xl">
         <Skeleton className="h-48 w-full mb-6" />
@@ -36,7 +53,7 @@ export default function Profile() {
     );
   }
 
-  if (!user) {
+  if (!displayProfile) {
     return (
       <div className="container mx-auto px-4 py-20 text-center text-muted-foreground">
         <User className="w-12 h-12 mx-auto mb-3 text-muted-foreground/40" />
@@ -45,25 +62,33 @@ export default function Profile() {
     );
   }
 
+  const displayName = displayProfile.displayName as string ?? "Usuario";
+  const avatarUrl = displayProfile.avatarUrl as string | null ?? null;
+  const zone = displayProfile.zone as string ?? "";
+  const verificationLevel = (displayProfile.verificationLevel as "anonymous" | "verified_citizen" | "verified_journalist" | "official_source") ?? "anonymous";
+  const reputationScore = displayProfile.reputationScore as number ?? 0;
+  const totalReports = displayProfile.totalReports as number ?? userReports.length;
+  const verifiedReports = displayProfile.verifiedReports as number ?? userReports.filter((r) => r.verified).length;
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-3xl">
       {/* Profile Header */}
       <div className="border border-border rounded-lg p-6 bg-card/50 mb-6" data-testid="card-profile">
         <div className="flex items-start gap-5">
           <div className="w-16 h-16 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center flex-shrink-0">
-            {user.avatarUrl ? (
-              <img src={user.avatarUrl} alt="" className="w-full h-full rounded-full object-cover" />
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="" className="w-full h-full rounded-full object-cover" />
             ) : (
               <User className="w-8 h-8 text-primary" />
             )}
           </div>
           <div className="flex-1">
-            <h1 className="text-2xl font-bold" data-testid="text-display-name">{user.displayName}</h1>
-            <VerificationBadge level={user.verificationLevel} size="md" />
-            {user.zone && (
+            <h1 className="text-2xl font-bold" data-testid="text-display-name">{displayName}</h1>
+            <VerificationBadge level={verificationLevel} size="md" />
+            {zone && (
               <div className="flex items-center gap-1.5 mt-2 text-sm text-muted-foreground">
                 <MapPin className="w-4 h-4" />
-                <span data-testid="text-zone">{user.zone}</span>
+                <span data-testid="text-zone">{zone}</span>
               </div>
             )}
           </div>
@@ -73,21 +98,21 @@ export default function Profile() {
           <div className="text-center">
             <div className="flex items-center justify-center gap-1 mb-1">
               <Star className="w-4 h-4 text-yellow-400" />
-              <span className="text-xl font-bold text-yellow-400" data-testid="text-reputation">{user.reputationScore}</span>
+              <span className="text-xl font-bold text-yellow-400" data-testid="text-reputation">{reputationScore}</span>
             </div>
             <div className="text-xs text-muted-foreground">Reputación</div>
           </div>
           <div className="text-center">
             <div className="flex items-center justify-center gap-1 mb-1">
               <FileText className="w-4 h-4 text-primary" />
-              <span className="text-xl font-bold" data-testid="text-total-reports">{user.totalReports}</span>
+              <span className="text-xl font-bold" data-testid="text-total-reports">{totalReports}</span>
             </div>
             <div className="text-xs text-muted-foreground">Reportes</div>
           </div>
           <div className="text-center">
             <div className="flex items-center justify-center gap-1 mb-1">
               <Shield className="w-4 h-4 text-green-400" />
-              <span className="text-xl font-bold text-green-400" data-testid="text-verified-reports">{user.verifiedReports}</span>
+              <span className="text-xl font-bold text-green-400" data-testid="text-verified-reports">{verifiedReports}</span>
             </div>
             <div className="text-xs text-muted-foreground">Verificados</div>
           </div>
@@ -99,9 +124,9 @@ export default function Profile() {
       <div className="flex flex-col gap-3">
         {reportsLoading
           ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
-          : (userReports?.reports ?? []).length === 0
+          : userReports.length === 0
             ? <p className="text-sm text-muted-foreground" data-testid="text-no-user-reports">Sin reportes aún</p>
-            : userReports?.reports?.map((r) => <ReportCard key={r.id} report={r} />)
+            : userReports.map((r) => <ReportCard key={r.id} report={r} />)
         }
       </div>
     </div>

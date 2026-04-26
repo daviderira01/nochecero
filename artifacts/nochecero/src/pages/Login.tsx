@@ -1,66 +1,83 @@
-import React from "react";
-import { useTranslation } from "react-i18next";
+import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocation } from "wouter";
-import { Shield, Mail, Lock, LogIn } from "lucide-react";
+import { Shield, Mail, Lock, LogIn, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
-const schema = z.object({
+const loginSchema = z.object({
   email: z.string().email("Email inválido"),
   password: z.string().min(6, "Mínimo 6 caracteres"),
 });
 
-type FormData = z.infer<typeof schema>;
+const registerSchema = z.object({
+  displayName: z.string().min(2, "Mínimo 2 caracteres"),
+  email: z.string().email("Email inválido"),
+  password: z.string().min(6, "Mínimo 6 caracteres"),
+});
 
-const MOCK_USER = {
-  id: "demo-1",
-  displayName: "Demo User",
-  email: "demo@nochecero.com",
-  avatarUrl: null,
-  zone: "Bogotá, Colombia",
-  verificationLevel: "verified_citizen" as const,
-  reputationScore: 450,
-  totalReports: 12,
-  verifiedReports: 8,
-  language: "es",
-  createdAt: new Date().toISOString(),
-};
+type LoginData = z.infer<typeof loginSchema>;
+type RegisterData = z.infer<typeof registerSchema>;
 
 export default function Login() {
-  const { t } = useTranslation();
-  const { login } = useAuth();
+  const { loginWithEmail, loginWithGoogle, registerWithEmail } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const [mode, setMode] = useState<"login" | "register">("login");
 
-  const form = useForm<FormData>({
-    resolver: zodResolver(schema),
+  const loginForm = useForm<LoginData>({
+    resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
   });
 
-  const onSubmit = (data: FormData) => {
-    if (data.email === "demo@nochecero.com" && data.password === "nochecero") {
-      login(MOCK_USER);
+  const registerForm = useForm<RegisterData>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: { displayName: "", email: "", password: "" },
+  });
+
+  const onLogin = async (data: LoginData) => {
+    try {
+      await loginWithEmail(data.email, data.password);
       toast({ title: "Sesión iniciada correctamente" });
       setLocation("/");
-    } else {
-      toast({
-        title: "Credenciales incorrectas",
-        description: "Use demo@nochecero.com / nochecero",
-        variant: "destructive",
-      });
+    } catch (err: unknown) {
+      const msg = (err as { code?: string })?.code;
+      const friendly =
+        msg === "auth/user-not-found" || msg === "auth/wrong-password" || msg === "auth/invalid-credential"
+          ? "Correo o contraseña incorrectos"
+          : "Error al iniciar sesión. Intente de nuevo.";
+      toast({ title: friendly, variant: "destructive" });
     }
   };
 
-  const handleGoogleLogin = () => {
-    login(MOCK_USER);
-    toast({ title: "Sesión iniciada con Google (demo)" });
-    setLocation("/");
+  const onRegister = async (data: RegisterData) => {
+    try {
+      await registerWithEmail(data.email, data.password, data.displayName);
+      toast({ title: "Cuenta creada exitosamente" });
+      setLocation("/");
+    } catch (err: unknown) {
+      const msg = (err as { code?: string })?.code;
+      const friendly =
+        msg === "auth/email-already-in-use"
+          ? "Este correo ya está registrado"
+          : "Error al crear la cuenta. Intente de nuevo.";
+      toast({ title: friendly, variant: "destructive" });
+    }
+  };
+
+  const handleGoogle = async () => {
+    try {
+      await loginWithGoogle();
+      toast({ title: "Sesión iniciada con Google" });
+      setLocation("/");
+    } catch {
+      toast({ title: "No se pudo iniciar sesión con Google", variant: "destructive" });
+    }
   };
 
   return (
@@ -74,54 +91,133 @@ export default function Login() {
           <p className="text-sm text-muted-foreground mt-1">Plataforma de Seguridad Ciudadana</p>
         </div>
 
+        {/* Mode toggle */}
+        <div className="flex rounded-lg border border-border mb-6 overflow-hidden">
+          <button
+            className={`flex-1 py-2 text-sm font-medium transition-colors ${mode === "login" ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+            onClick={() => setMode("login")}
+          >
+            Ingresar
+          </button>
+          <button
+            className={`flex-1 py-2 text-sm font-medium transition-colors ${mode === "register" ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+            onClick={() => setMode("register")}
+          >
+            Crear Cuenta
+          </button>
+        </div>
+
         <div className="border border-border rounded-lg p-6 bg-card/50">
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email">Correo Electrónico</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="correo@ejemplo.com"
-                  className="pl-9"
-                  {...form.register("email")}
-                  data-testid="input-email"
-                />
+          {mode === "login" ? (
+            <form onSubmit={loginForm.handleSubmit(onLogin)} className="flex flex-col gap-5">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="email">Correo Electrónico</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="correo@ejemplo.com"
+                    className="pl-9"
+                    {...loginForm.register("email")}
+                    data-testid="input-email"
+                  />
+                </div>
+                {loginForm.formState.errors.email && (
+                  <p className="text-xs text-destructive">{loginForm.formState.errors.email.message}</p>
+                )}
               </div>
-              {form.formState.errors.email && (
-                <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
-              )}
-            </div>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="password">Contraseña</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  className="pl-9"
-                  {...form.register("password")}
-                  data-testid="input-password"
-                />
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="password">Contraseña</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    id="password"
+                    type="password"
+                    placeholder="••••••••"
+                    className="pl-9"
+                    {...loginForm.register("password")}
+                    data-testid="input-password"
+                  />
+                </div>
+                {loginForm.formState.errors.password && (
+                  <p className="text-xs text-destructive">{loginForm.formState.errors.password.message}</p>
+                )}
               </div>
-              {form.formState.errors.password && (
-                <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
-              )}
-            </div>
 
-            <Button
-              type="submit"
-              className="w-full bg-primary hover:bg-primary/90 text-white font-bold"
-              disabled={form.formState.isSubmitting}
-              data-testid="button-login"
-            >
-              <LogIn className="w-4 h-4 mr-2" />
-              Ingresar
-            </Button>
-          </form>
+              <Button
+                type="submit"
+                className="w-full bg-primary hover:bg-primary/90 text-white font-bold"
+                disabled={loginForm.formState.isSubmitting}
+                data-testid="button-login"
+              >
+                <LogIn className="w-4 h-4 mr-2" />
+                {loginForm.formState.isSubmitting ? "Ingresando..." : "Ingresar"}
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={registerForm.handleSubmit(onRegister)} className="flex flex-col gap-5">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="displayName">Nombre o Seudónimo</Label>
+                <Input
+                  id="displayName"
+                  placeholder="Tu nombre o alias"
+                  {...registerForm.register("displayName")}
+                  data-testid="input-display-name"
+                />
+                {registerForm.formState.errors.displayName && (
+                  <p className="text-xs text-destructive">{registerForm.formState.errors.displayName.message}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="reg-email">Correo Electrónico</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    id="reg-email"
+                    type="email"
+                    placeholder="correo@ejemplo.com"
+                    className="pl-9"
+                    {...registerForm.register("email")}
+                    data-testid="input-email"
+                  />
+                </div>
+                {registerForm.formState.errors.email && (
+                  <p className="text-xs text-destructive">{registerForm.formState.errors.email.message}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="reg-password">Contraseña</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    id="reg-password"
+                    type="password"
+                    placeholder="••••••••"
+                    className="pl-9"
+                    {...registerForm.register("password")}
+                    data-testid="input-password-register"
+                  />
+                </div>
+                {registerForm.formState.errors.password && (
+                  <p className="text-xs text-destructive">{registerForm.formState.errors.password.message}</p>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                className="w-full bg-primary hover:bg-primary/90 text-white font-bold"
+                disabled={registerForm.formState.isSubmitting}
+                data-testid="button-register"
+              >
+                <UserPlus className="w-4 h-4 mr-2" />
+                {registerForm.formState.isSubmitting ? "Creando cuenta..." : "Crear Cuenta"}
+              </Button>
+            </form>
+          )}
 
           <div className="relative my-4">
             <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
@@ -131,16 +227,13 @@ export default function Login() {
           <Button
             variant="outline"
             className="w-full"
-            onClick={handleGoogleLogin}
+            onClick={handleGoogle}
+            type="button"
             data-testid="button-google-login"
           >
             <span className="font-bold text-blue-400 mr-2">G</span>
             Continuar con Google
           </Button>
-
-          <p className="text-xs text-muted-foreground mt-4 text-center">
-            Demo: demo@nochecero.com / nochecero
-          </p>
         </div>
 
         <p className="text-xs text-muted-foreground text-center mt-4">
