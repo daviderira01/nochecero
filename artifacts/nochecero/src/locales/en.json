@@ -1,0 +1,41 @@
+{
+  "app": {
+    "title": "NocheCero",
+    "tagline": "Before dawn breaks, you already know"
+  },
+  "nav": {
+    "home": "Home",
+    "map": "Map",
+    "feed": "Live Feed",
+    "report": "Report",
+    "intel": "Intelligence",
+    "stats": "Stats",
+    "login": "Login",
+    "admin": "Admin"
+  },
+  "home": {
+    "report_btn": "Report Incident",
+    "map_btn": "View Map",
+    "total_reports": "Total Reports",
+    "last_24h": "Last 24h",
+    "verified": "Verified"
+  },
+  "incident_types": {
+    "homicide": "Homicide",
+    "massacre": "Massacre",
+    "explosive": "Explosive Device",
+    "drone_attack": "Drone Attack",
+    "armed_confrontation": "Armed Confrontation",
+    "kidnapping": "Kidnapping",
+    "extortion": "Extortion",
+    "infrastructure_attack": "Infrastructure Attack",
+    "armed_strike": "Armed Strike",
+    "displacement": "Forced Displacement"
+  },
+  "verification": {
+    "verified_citizen": "Verified Citizen",
+    "verified_journalist": "Verified Journalist",
+    "official_source": "Official Source",
+    "anonymous": "Anonymous"
+  }
+}

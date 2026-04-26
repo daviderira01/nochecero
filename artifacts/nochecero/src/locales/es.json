@@ -1,0 +1,41 @@
+{
+  "app": {
+    "title": "NocheCero",
+    "tagline": "Antes de que amanezca, tú ya sabes"
+  },
+  "nav": {
+    "home": "Inicio",
+    "map": "Mapa",
+    "feed": "Feed en Vivo",
+    "report": "Reportar",
+    "intel": "Inteligencia",
+    "stats": "Estadísticas",
+    "login": "Ingresar",
+    "admin": "Admin"
+  },
+  "home": {
+    "report_btn": "Reportar Incidente",
+    "map_btn": "Ver Mapa",
+    "total_reports": "Reportes Totales",
+    "last_24h": "Últimas 24h",
+    "verified": "Verificados"
+  },
+  "incident_types": {
+    "homicide": "Homicidio",
+    "massacre": "Masacre",
+    "explosive": "Artefacto Explosivo",
+    "drone_attack": "Ataque con Drones",
+    "armed_confrontation": "Enfrentamiento Armado",
+    "kidnapping": "Secuestro",
+    "extortion": "Extorsión",
+    "infrastructure_attack": "Ataque a Infraestructura",
+    "armed_strike": "Paro Armado",
+    "displacement": "Desplazamiento Forzado"
+  },
+  "verification": {
+    "verified_citizen": "Ciudadano Verificado",
+    "verified_journalist": "Periodista Verificado",
+    "official_source": "Fuente Oficial",
+    "anonymous": "Anónimo"
+  }
+}

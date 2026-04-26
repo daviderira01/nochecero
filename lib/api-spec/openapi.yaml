@@ -1,22 +1,28 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: NocheCero - Citizen Security Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: reports
+    description: Incident report operations
+  - name: users
+    description: User profile operations
+  - name: intel
+    description: Citizen intelligence operations
+  - name: stats
+    description: Platform statistics
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,332 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /reports:
+    get:
+      operationId: listReports
+      tags: [reports]
+      summary: List incident reports
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: lat
+          in: query
+          schema:
+            type: number
+        - name: lng
+          in: query
+          schema:
+            type: number
+        - name: radius
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportList"
+    post:
+      operationId: createReport
+      tags: [reports]
+      summary: Submit a new incident report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportBody"
+      responses:
+        "201":
+          description: Report created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+
+  /reports/{id}:
+    get:
+      operationId: getReport
+      tags: [reports]
+      summary: Get a specific report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Report detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+    patch:
+      operationId: updateReport
+      tags: [reports]
+      summary: Update a report (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReportBody"
+      responses:
+        "200":
+          description: Updated report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+    delete:
+      operationId: deleteReport
+      tags: [reports]
+      summary: Delete a report (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /reports/recent:
+    get:
+      operationId: getRecentReports
+      tags: [reports]
+      summary: Get most recent reports (live feed)
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Recent reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportList"
+
+  /reports/heatmap:
+    get:
+      operationId: getHeatmapData
+      tags: [reports]
+      summary: Get aggregated heatmap data points
+      responses:
+        "200":
+          description: Heatmap data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatmapData"
+
+  /intel:
+    get:
+      operationId: listIntel
+      tags: [intel]
+      summary: List citizen intelligence entries
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: verified
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Intel entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntelList"
+    post:
+      operationId: createIntel
+      tags: [intel]
+      summary: Submit citizen intelligence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIntelBody"
+      responses:
+        "201":
+          description: Intel created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Intel"
+
+  /intel/{id}:
+    get:
+      operationId: getIntel
+      tags: [intel]
+      summary: Get specific intel entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Intel detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Intel"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get user profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+    patch:
+      operationId: updateUser
+      tags: [users]
+      summary: Update user profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserBody"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users/{id}/reports:
+    get:
+      operationId: getUserReports
+      tags: [users]
+      summary: Get reports by a specific user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: User reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportList"
+
+  /stats/summary:
+    get:
+      operationId: getStatsSummary
+      tags: [stats]
+      summary: Get platform statistics summary
+      responses:
+        "200":
+          description: Stats summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsSummary"
+
+  /stats/by-type:
+    get:
+      operationId: getStatsByType
+      tags: [stats]
+      summary: Get incident counts grouped by type
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+      responses:
+        "200":
+          description: Stats by incident type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsByType"
+
+  /stats/trend:
+    get:
+      operationId: getStatsTrend
+      tags: [stats]
+      summary: Get daily incident trend over time
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 14
+      responses:
+        "200":
+          description: Daily trend data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsTrend"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +366,359 @@ components:
       required:
         - status
 
+    IncidentType:
+      type: string
+      enum:
+        - homicide
+        - massacre
+        - explosive
+        - drone_attack
+        - armed_confrontation
+        - kidnapping
+        - extortion
+        - infrastructure_attack
+        - armed_strike
+        - displacement
+
+    VerificationLevel:
+      type: string
+      enum:
+        - verified_citizen
+        - verified_journalist
+        - official_source
+        - anonymous
+
+    ReportStatus:
+      type: string
+      enum:
+        - pending
+        - verified
+        - rejected
+        - archived
+
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        incidentType:
+          $ref: "#/components/schemas/IncidentType"
+        lat:
+          type: number
+        lng:
+          type: number
+        locationName:
+          type: string
+        status:
+          $ref: "#/components/schemas/ReportStatus"
+        verificationLevel:
+          $ref: "#/components/schemas/VerificationLevel"
+        reporterName:
+          type: string
+        reporterId:
+          type: string
+          nullable: true
+        upvotes:
+          type: integer
+        mediaUrls:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - incidentType
+        - lat
+        - lng
+        - status
+        - verificationLevel
+        - reporterName
+        - upvotes
+        - mediaUrls
+        - createdAt
+        - updatedAt
+
+    ReportList:
+      type: object
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
+        total:
+          type: integer
+      required:
+        - reports
+        - total
+
+    CreateReportBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        incidentType:
+          $ref: "#/components/schemas/IncidentType"
+        lat:
+          type: number
+        lng:
+          type: number
+        locationName:
+          type: string
+        reporterName:
+          type: string
+        reporterId:
+          type: string
+          nullable: true
+        mediaUrls:
+          type: array
+          items:
+            type: string
+      required:
+        - title
+        - incidentType
+        - lat
+        - lng
+        - reporterName
+
+    UpdateReportBody:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/ReportStatus"
+        title:
+          type: string
+        description:
+          type: string
+
+    HeatmapPoint:
+      type: object
+      properties:
+        lat:
+          type: number
+        lng:
+          type: number
+        weight:
+          type: number
+        incidentType:
+          $ref: "#/components/schemas/IncidentType"
+      required:
+        - lat
+        - lng
+        - weight
+        - incidentType
+
+    HeatmapData:
+      type: object
+      properties:
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeatmapPoint"
+      required:
+        - points
+
+    Intel:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        source:
+          type: string
+        verified:
+          type: boolean
+        credibilityScore:
+          type: integer
+        submitterId:
+          type: string
+          nullable: true
+        submitterName:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - content
+        - source
+        - verified
+        - credibilityScore
+        - submitterName
+        - tags
+        - createdAt
+
+    IntelList:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Intel"
+        total:
+          type: integer
+      required:
+        - entries
+        - total
+
+    CreateIntelBody:
+      type: object
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        source:
+          type: string
+        submitterId:
+          type: string
+          nullable: true
+        submitterName:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required:
+        - title
+        - content
+        - source
+        - submitterName
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        zone:
+          type: string
+          nullable: true
+        verificationLevel:
+          $ref: "#/components/schemas/VerificationLevel"
+        reputationScore:
+          type: integer
+        totalReports:
+          type: integer
+        verifiedReports:
+          type: integer
+        language:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - displayName
+        - verificationLevel
+        - reputationScore
+        - totalReports
+        - verifiedReports
+        - language
+        - createdAt
+
+    UpdateUserBody:
+      type: object
+      properties:
+        displayName:
+          type: string
+        zone:
+          type: string
+        avatarUrl:
+          type: string
+        language:
+          type: string
+
+    TypeCount:
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/IncidentType"
+        count:
+          type: integer
+      required:
+        - type
+        - count
+
+    DayCount:
+      type: object
+      properties:
+        date:
+          type: string
+        count:
+          type: integer
+      required:
+        - date
+        - count
+
+    StatsSummary:
+      type: object
+      properties:
+        totalReports:
+          type: integer
+        last24h:
+          type: integer
+        last7d:
+          type: integer
+        verifiedReports:
+          type: integer
+        activeZones:
+          type: integer
+        totalUsers:
+          type: integer
+        pendingModeration:
+          type: integer
+      required:
+        - totalReports
+        - last24h
+        - last7d
+        - verifiedReports
+        - activeZones
+        - totalUsers
+        - pendingModeration
+
+    StatsByType:
+      type: object
+      properties:
+        counts:
+          type: array
+          items:
+            $ref: "#/components/schemas/TypeCount"
+      required:
+        - counts
+
+    StatsTrend:
+      type: object
+      properties:
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayCount"
+      required:
+        - trend

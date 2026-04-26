@@ -1,0 +1,181 @@
+Create a complete web and mobile application called **NocheCero** — a platform 
+specialized in real-time citizen security reports, live alerts, and citizen 
+intelligence. Tagline: "Before dawn breaks, you already know."
+
+Stack: React + TypeScript + Vite + Tailwind CSS + Capacitor (Android APK).
+Backend: Firebase (Auth, Firestore, Storage, Realtime DB, FCM).
+Maps: Leaflet.js + OpenStreetMap.
+
+═══════════════════════════════════════
+🌐 LANGUAGE & INTERNATIONALIZATION
+═══════════════════════════════════════
+- The app must support TWO languages: Spanish (es) and English (en)
+- DEFAULT language: Spanish (es) — the app opens in Spanish for all users
+- Users can switch language manually from Settings or Profile screen
+- Use i18next + react-i18next for internationalization
+- All UI strings must be defined in translation files:
+  /src/locales/es.json  ← Spanish (default)
+  /src/locales/en.json  ← English
+- Language preference saved in localStorage and Firebase user profile
+- The landing website (public-facing) must also support both languages
+  with a language toggle in the navbar (ES | EN)
+- Default website language: Spanish
+- All static pages (privacy_policy, terms) must have both language versions:
+  /public/privacy_policy.es.html
+  /public/privacy_policy.en.html
+  /public/terms.es.html
+  /public/terms.en.html
+
+═══════════════════════════════════════
+🎨 VISUAL IDENTITY
+═══════════════════════════════════════
+- App name: NocheCero
+- App ID: com.nochecero.app
+- Tagline (ES): "Antes de que amanezca, tú ya sabes"
+- Tagline (EN): "Before dawn breaks, you already know"
+- Color palette:
+  * Deep black: #0A0A0A (main background)
+  * Blood red: #CC0000 (alerts, critical actions)
+  * Steel gray: #1C1C1E (cards, panels)
+  * Smoke white: #F5F5F5 (main text)
+  * Warning yellow: #FFB800 (warnings, level indicators)
+- Typography: Space Grotesk (Google Fonts)
+- Permanent dark mode (no light mode)
+- App icon: red crescent moon on black background
+- Splash screen with NocheCero logo and tagline
+
+═══════════════════════════════════════
+📁 FOLDER STRUCTURE
+═══════════════════════════════════════
+/src
+  /components
+    Navbar.tsx
+    MapView.tsx
+    ReportCard.tsx
+    AlertBadge.tsx
+    IntelForm.tsx
+    StatsChart.tsx
+    LanguageToggle.tsx
+  /pages
+    Home.tsx
+    Map.tsx
+    Feed.tsx
+    Report.tsx
+    Intel.tsx          ← Citizen Intelligence module
+    Stats.tsx
+    Profile.tsx
+    Login.tsx
+    Admin.tsx          ← Protected moderation panel
+  /hooks
+    useLocation.ts
+    useReports.ts
+    useNotifications.ts
+    useTranslation.ts
+  /services
+    firebase.ts
+    newsApi.ts
+    gdelt.ts
+    notifications.ts
+  /locales
+    es.json            ← Spanish strings (default)
+    en.json            ← English strings
+  /types
+    index.ts
+  /utils
+    keywords.ts        ← All search keywords
+    geoUtils.ts
+/android               ← Capacitor Android project
+/public
+  index.html           ← Landing page
+  privacy_policy.es.html
+  privacy_policy.en.html
+  terms.es.html
+  terms.en.html
+/store-assets
+  description.txt
+  screenshots/
+nochecero.keystore
+
+═══════════════════════════════════════
+🔑 CRITICAL INITIAL SETUP
+═══════════════════════════════════════
+1. Capacitor configuration (capacitor.config.ts):
+   appId: "com.nochecero.app"
+   appName: "NocheCero"
+   webDir: "dist"
+
+2. Generate APK keystore immediately:
+   keytool -genkey -v -keystore nochecero.keystore \
+   -alias nochecero -keyalg RSA -keysize 2048 -validity 10000
+
+3. package.json scripts:
+   "dev": "vite"
+   "build": "vite build"
+   "build:android": "vite build && npx cap sync android"
+   "apk:debug": "cd android && ./gradlew assembleDebug"
+   "apk:release": "cd android && ./gradlew assembleRelease"
+   "open:android": "npx cap open android"
+
+4. android/app/build.gradle:
+   versionCode 1
+   versionName "1.0.0"
+   minSdkVersion 22
+   targetSdkVersion 34
+
+5. Place placeholder google-services.json in /android/app/
+
+6. .env file with all Firebase config keys as placeholders:
+   VITE_FIREBASE_API_KEY=
+   VITE_FIREBASE_AUTH_DOMAIN=
+   VITE_FIREBASE_PROJECT_ID=
+   VITE_FIREBASE_STORAGE_BUCKET=
+   VITE_FIREBASE_MESSAGING_SENDER_ID=
+   VITE_FIREBASE_APP_ID=
+   VITE_NEWS_API_KEY=
+   VITE_GNEWS_API_KEY=
+
+7. README.md with full step-by-step instructions:
+   - Local setup and run
+   - Firebase project setup
+   - Generate signed APK
+   - Upload to Google Play Store
+   - Configure push notifications
+
+═══════════════════════════════════════
+👤 USER SYSTEM
+═══════════════════════════════════════
+- Authentication: email/password, Google Sign-In, phone number (Firebase Auth)
+- User profile: avatar, display name, main zone/city, reputation score, badge
+- Account verification levels:
+  🟢 Verified Citizen (confirmed email)
+  🔵 Verified Journalist (press credential)
+  🔴 Official Source (police, military, government authority)
+  ⚫ Anonymous (no account required for reporting)
+- Reputation system: points earned for confirmed reports
+- Mandatory age gate on onboarding: 18+ years old
+- Full anonymous mode option (no account, limited features)
+- Profile page shows: report history, reputation, verification badge, zone
+
+═══════════════════════════════════════
+📋 REPORTS MODULE
+═══════════════════════════════════════
+Incident types — each with unique icon, color, and map marker:
+
+🔴 Homicide / Murder / Femicide / Contract killing / Extrajudicial execution
+⚫ Massacre / Execution / Torture
+💣 Explosive: car bomb, gas cylinder bomb, motorcycle bomb, IED,
+   grenade, antipersonnel mine, improvised explosive device
+🚁 Drone attack / Kamikaze drone / Armed UAV / Unmanned aerial attack
+🔫 Armed confrontation / Ambush / Harassment / Combat / Military operation
+👤 Kidnapping / Forced disappearance / Forced recruitment / Human trafficking
+💰 Extortion / Organized crime / Hired killing / Protection racket
+🔥 Infrastructure attack: pipeline, power tower, military base,
+   police station, public road sabotage
+🚧 Armed strike / Road blockade / Community confinement
+🌐 Mass forced displacement
+
+Report form includes:
+- Title (required)
+- Incident type (icon selector)
+- Free text description
+- Location: automatic GPS OR manual
