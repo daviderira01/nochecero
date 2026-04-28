@@ -2,7 +2,7 @@ import React, { useState, useRef, useCallback } from "react";
 import { Camera, Send, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { searchUsersByName } from "@/lib/firestore";
+import { searchUsersByName, newCommentId } from "@/lib/firestore";
 import { uploadCommentPhoto } from "@/lib/storage";
 
 interface MentionSuggestion {
@@ -13,8 +13,9 @@ interface MentionSuggestion {
 
 interface CommentInputProps {
   reportId: string;
+  zone?: string;
   placeholder?: string;
-  onSubmit: (text: string, photoUrl: string | null, mentions: string[]) => Promise<void>;
+  onSubmit: (text: string, photoUrl: string | null, mentions: string[], commentId: string) => Promise<void>;
   disabled?: boolean;
   autoFocus?: boolean;
   onCancel?: () => void;
@@ -23,6 +24,7 @@ interface CommentInputProps {
 
 export function CommentInput({
   reportId,
+  zone,
   placeholder = "Escribe un comentario...",
   onSubmit,
   disabled = false,
@@ -37,7 +39,7 @@ export function CommentInput({
   const [submitting, setSubmitting] = useState(false);
   const [suggestions, setSuggestions] = useState<MentionSuggestion[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
-  const [mentions, setMentions] = useState<string[]>([]);
+  const [mentionIds, setMentionIds] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
@@ -51,13 +53,13 @@ export function CommentInput({
     const match = before.match(/@(\w{2,})$/);
     if (match) {
       setMentionQuery(match[1]);
-      const results = await searchUsersByName(match[1]);
+      const results = await searchUsersByName(match[1], zone);
       setSuggestions(results);
     } else {
       setMentionQuery(null);
       setSuggestions([]);
     }
-  }, [maxChars]);
+  }, [maxChars, zone]);
 
   const applyMention = (suggestion: MentionSuggestion) => {
     if (!textRef.current) return;
@@ -66,7 +68,7 @@ export function CommentInput({
     const after = text.slice(cursor);
     const replaced = before.replace(/@\w+$/, `@${suggestion.displayName} `);
     setText(replaced + after);
-    setMentions((prev) => [...new Set([...prev, suggestion.id])]);
+    setMentionIds((prev) => [...new Set([...prev, suggestion.id])]);
     setSuggestions([]);
     setMentionQuery(null);
     setTimeout(() => textRef.current?.focus(), 0);
@@ -90,16 +92,17 @@ export function CommentInput({
     if (!text.trim() && !photo) return;
     setSubmitting(true);
     try {
+      const commentId = newCommentId(reportId);
       let photoUrl: string | null = null;
       if (photo) {
         setUploading(true);
-        photoUrl = await uploadCommentPhoto(photo, reportId);
+        photoUrl = await uploadCommentPhoto(photo, reportId, commentId);
         setUploading(false);
       }
-      await onSubmit(text.trim(), photoUrl, mentions);
+      await onSubmit(text.trim(), photoUrl, mentionIds, commentId);
       setText("");
       removePhoto();
-      setMentions([]);
+      setMentionIds([]);
     } finally {
       setSubmitting(false);
       setUploading(false);

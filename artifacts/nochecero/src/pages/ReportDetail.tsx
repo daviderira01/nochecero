@@ -158,7 +158,7 @@ export default function ReportDetail() {
       </div>
 
       {/* Comments section */}
-      <CommentsSection reportId={report.id} reportAuthorId={report.reporterId} />
+      <CommentsSection reportId={report.id} reportAuthorId={report.reporterId} zone={report.zone ?? undefined} />
     </div>
   );
 }

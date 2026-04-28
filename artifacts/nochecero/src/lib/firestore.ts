@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   getDocs,
@@ -33,6 +34,7 @@ export interface Report {
   reporterName: string;
   reporterId: string | null;
   reporterRank?: string;
+  zone?: string;
   verified: boolean;
   mediaUrls: string[];
   createdAt: string;
@@ -383,7 +385,6 @@ export async function setUserProfile(uid: string, data: Record<string, unknown>)
 }
 
 export async function createUserProfile(uid: string, data: Record<string, unknown>) {
-  const { setDoc } = await import("firebase/firestore");
   await setDoc(doc(db, "users", uid), {
     ...data,
     points: 0,
@@ -447,6 +448,31 @@ export function useComments(reportId: string, pageSize = 20) {
   return { comments, loading, hasMore, loadMore };
 }
 
+export function newCommentId(reportId: string): string {
+  return doc(collection(db, "reports", reportId, "comments")).id;
+}
+
+async function persistMentionNotifications(
+  text: string,
+  mentionUids: string[],
+  fromName: string,
+  reportId: string
+): Promise<void> {
+  if (!mentionUids.length) return;
+  await Promise.all(
+    mentionUids.slice(0, 10).map((uid) =>
+      setDoc(doc(db, "notifications", uid, "pending", `${Date.now()}_${Math.random().toString(36).slice(2)}`), {
+        type: "mention",
+        fromName,
+        reportId,
+        textSnippet: text.slice(0, 100),
+        read: false,
+        createdAt: serverTimestamp(),
+      })
+    )
+  );
+}
+
 export async function addComment(
   reportId: string,
   data: {
@@ -456,18 +482,34 @@ export async function addComment(
     text: string;
     photoUrl?: string | null;
     mentions?: string[];
+    commentId?: string;
   }
 ): Promise<string> {
-  const ref = await addDoc(collection(db, "reports", reportId, "comments"), {
-    ...data,
+  const commentRef = data.commentId
+    ? doc(db, "reports", reportId, "comments", data.commentId)
+    : doc(collection(db, "reports", reportId, "comments"));
+
+  const textMentions = parseMentionsFromText(data.text);
+  const allMentions = Array.from(new Set([...(data.mentions ?? []), ...textMentions]));
+
+  await setDoc(commentRef, {
+    authorId: data.authorId,
+    authorName: data.authorName,
+    authorRank: data.authorRank,
+    text: data.text,
     photoUrl: data.photoUrl ?? null,
     parentId: null,
-    mentions: data.mentions ?? [],
+    mentions: allMentions,
     reactions: { confirm: 0, dispute: 0 },
     reactedBy: {},
     createdAt: serverTimestamp(),
   });
-  return ref.id;
+
+  if (allMentions.length > 0) {
+    void persistMentionNotifications(data.text, allMentions, data.authorName, reportId);
+  }
+
+  return commentRef.id;
 }
 
 export async function addReply(
@@ -480,18 +522,39 @@ export async function addReply(
     text: string;
     photoUrl?: string | null;
     mentions?: string[];
+    commentId?: string;
   }
 ): Promise<string> {
-  const ref = await addDoc(collection(db, "reports", reportId, "comments"), {
-    ...data,
+  const commentRef = data.commentId
+    ? doc(db, "reports", reportId, "comments", data.commentId)
+    : doc(collection(db, "reports", reportId, "comments"));
+
+  const textMentions = parseMentionsFromText(data.text);
+  const allMentions = Array.from(new Set([...(data.mentions ?? []), ...textMentions]));
+
+  await setDoc(commentRef, {
+    authorId: data.authorId,
+    authorName: data.authorName,
+    authorRank: data.authorRank,
+    text: data.text,
     photoUrl: data.photoUrl ?? null,
     parentId,
-    mentions: data.mentions ?? [],
+    mentions: allMentions,
     reactions: { confirm: 0, dispute: 0 },
     reactedBy: {},
     createdAt: serverTimestamp(),
   });
-  return ref.id;
+
+  if (allMentions.length > 0) {
+    void persistMentionNotifications(data.text, allMentions, data.authorName, reportId);
+  }
+
+  return commentRef.id;
+}
+
+function parseMentionsFromText(text: string): string[] {
+  const matches = Array.from(text.matchAll(/@(\S+)/g), (m) => m[1]);
+  return matches.filter((m) => m.length >= 2);
 }
 
 export async function toggleReaction(
@@ -521,19 +584,51 @@ export async function toggleReaction(
   });
 }
 
-export async function searchUsersByName(prefix: string, maxResults = 5): Promise<Array<{ id: string; displayName: string; rank: string }>> {
+export async function searchUsersByName(
+  prefix: string,
+  zone?: string,
+  maxResults = 5
+): Promise<Array<{ id: string; displayName: string; rank: string }>> {
   if (!prefix || prefix.length < 2) return [];
-  const q = query(
-    collection(db, "users"),
-    where("displayName", ">=", prefix),
-    where("displayName", "<=", prefix + "\uf8ff"),
-    fsLimit(maxResults)
-  );
+  let q;
+  if (zone) {
+    q = query(
+      collection(db, "users"),
+      where("zone", "==", zone),
+      where("displayName", ">=", prefix),
+      where("displayName", "<=", prefix + "\uf8ff"),
+      fsLimit(maxResults)
+    );
+  } else {
+    q = query(
+      collection(db, "users"),
+      where("displayName", ">=", prefix),
+      where("displayName", "<=", prefix + "\uf8ff"),
+      fsLimit(maxResults)
+    );
+  }
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({
     id: d.id,
     displayName: d.data().displayName ?? "Usuario",
     rank: d.data().rank ?? "Observador",
+  }));
+}
+
+export async function consumeMentionNotifications(uid: string): Promise<Array<{ fromName: string; reportId: string; textSnippet: string }>> {
+  const q = query(
+    collection(db, "notifications", uid, "pending"),
+    where("read", "==", false),
+    where("type", "==", "mention"),
+    fsLimit(10)
+  );
+  const snap = await getDocs(q);
+  if (snap.empty) return [];
+  await Promise.all(snap.docs.map((d) => setDoc(d.ref, { read: true }, { merge: true })));
+  return snap.docs.map((d) => ({
+    fromName: d.data().fromName ?? "Alguien",
+    reportId: d.data().reportId ?? "",
+    textSnippet: d.data().textSnippet ?? "",
   }));
 }
 

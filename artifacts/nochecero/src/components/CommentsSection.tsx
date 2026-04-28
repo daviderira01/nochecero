@@ -22,6 +22,7 @@ interface CommentItemProps {
   reportId: string;
   reportAuthorId: string | null;
   replies: Comment[];
+  zone?: string;
 }
 
 function timeAgo(dateStr: string): string {
@@ -34,7 +35,7 @@ function timeAgo(dateStr: string): string {
   return `${Math.floor(hours / 24)}d`;
 }
 
-function CommentItem({ comment, reportId, reportAuthorId, replies }: CommentItemProps) {
+function CommentItem({ comment, reportId, reportAuthorId, replies, zone }: CommentItemProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [showReplyBox, setShowReplyBox] = useState(false);
@@ -52,10 +53,10 @@ function CommentItem({ comment, reportId, reportAuthorId, replies }: CommentItem
     try {
       await toggleReaction(reportId, comment.id, user.uid, reaction);
       if (reaction === "confirm" && userReaction !== "confirm") {
-        const isNotSelf = comment.authorId !== user.uid;
-        const isNotReportAuthor = user.uid !== reportAuthorId;
-        if (isNotSelf && isNotReportAuthor) {
-          await awardPoints(comment.authorId, 5, "comment_confirmed");
+        const commentAuthorIsNotReportAuthor = comment.authorId !== reportAuthorId;
+        const userIsNotCommentAuthor = user.uid !== comment.authorId;
+        if (commentAuthorIsNotReportAuthor && userIsNotCommentAuthor) {
+          await awardPoints(user.uid, 5, "comment_confirmed");
         }
       }
     } catch {
@@ -65,7 +66,7 @@ function CommentItem({ comment, reportId, reportAuthorId, replies }: CommentItem
     }
   };
 
-  const handleReply = async (text: string, photoUrl: string | null, mentions: string[]) => {
+  const handleReply = async (text: string, photoUrl: string | null, mentions: string[], commentId: string) => {
     if (!user) return;
     await addReply(reportId, comment.id, {
       authorId: user.uid,
@@ -74,6 +75,7 @@ function CommentItem({ comment, reportId, reportAuthorId, replies }: CommentItem
       text,
       photoUrl,
       mentions,
+      commentId,
     });
     await awardPoints(user.uid, 5, "comment");
     toast({ title: "Respuesta enviada", description: "+5 Puntos Vigía" });
@@ -185,6 +187,7 @@ function CommentItem({ comment, reportId, reportAuthorId, replies }: CommentItem
             <div className="mt-2 pl-2 border-l-2 border-primary/30">
               <CommentInput
                 reportId={reportId}
+                zone={zone}
                 placeholder={`Responder a ${comment.authorName}...`}
                 onSubmit={handleReply}
                 autoFocus
@@ -235,9 +238,10 @@ function CommentItem({ comment, reportId, reportAuthorId, replies }: CommentItem
 interface CommentsSectionProps {
   reportId: string;
   reportAuthorId: string | null;
+  zone?: string;
 }
 
-export function CommentsSection({ reportId, reportAuthorId }: CommentsSectionProps) {
+export function CommentsSection({ reportId, reportAuthorId, zone }: CommentsSectionProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const { comments, loading, hasMore, loadMore } = useComments(reportId);
@@ -248,7 +252,7 @@ export function CommentsSection({ reportId, reportAuthorId }: CommentsSectionPro
   const repliesFor = (commentId: string) =>
     replies.filter((r) => r.parentId === commentId);
 
-  const handleAddComment = async (text: string, photoUrl: string | null, mentions: string[]) => {
+  const handleAddComment = async (text: string, photoUrl: string | null, mentions: string[], commentId: string) => {
     if (!user) return;
     await addComment(reportId, {
       authorId: user.uid,
@@ -257,6 +261,7 @@ export function CommentsSection({ reportId, reportAuthorId }: CommentsSectionPro
       text,
       photoUrl,
       mentions,
+      commentId,
     });
     await awardPoints(user.uid, 5, "comment");
     toast({ title: "Comentario enviado", description: "+5 Puntos Vigía" });
@@ -282,6 +287,7 @@ export function CommentsSection({ reportId, reportAuthorId }: CommentsSectionPro
           </div>
           <CommentInput
             reportId={reportId}
+            zone={zone}
             onSubmit={handleAddComment}
             placeholder="Escribe un comentario... (usa @ para mencionar)"
           />
@@ -313,6 +319,7 @@ export function CommentsSection({ reportId, reportAuthorId }: CommentsSectionPro
               reportId={reportId}
               reportAuthorId={reportAuthorId}
               replies={repliesFor(c.id)}
+              zone={zone}
             />
           ))
         )}

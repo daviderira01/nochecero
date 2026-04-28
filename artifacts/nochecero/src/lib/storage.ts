@@ -30,10 +30,11 @@ export async function uploadReportPhoto(
 export async function uploadCommentPhoto(
   file: File,
   reportId: string,
+  commentId: string,
   onProgress?: (pct: number) => void
 ): Promise<string> {
   const ext = file.name.split(".").pop() ?? "jpg";
-  const path = `comments/${reportId}/${Date.now()}.${ext}`;
+  const path = `comments/${reportId}/${commentId}.${ext}`;
   const storageRef = ref(storage, path);
 
   return new Promise((resolve, reject) => {

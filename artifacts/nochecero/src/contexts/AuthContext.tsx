@@ -10,8 +10,9 @@ import {
   User,
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-import { getUserProfile, createUserProfile } from "@/lib/firestore";
+import { getUserProfile, createUserProfile, consumeMentionNotifications } from "@/lib/firestore";
 import { initMessaging } from "@/lib/messaging";
+import { toast } from "sonner";
 
 export interface NocheCeroUser {
   uid: string;
@@ -75,6 +76,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const profile = await getUserProfile(fbUser.uid);
           setUser(firebaseUserToNocheCero(fbUser, profile));
+          consumeMentionNotifications(fbUser.uid).then((notifs) => {
+            notifs.forEach((n) => {
+              toast(`📢 ${n.fromName} te mencionó`, {
+                description: n.textSnippet ? `"${n.textSnippet.slice(0, 60)}..."` : undefined,
+                action: n.reportId ? { label: "Ver", onClick: () => { window.location.href = `/report/${n.reportId}`; } } : undefined,
+              });
+            });
+          }).catch(() => {});
         } catch {
           setUser(firebaseUserToNocheCero(fbUser, null));
         }
