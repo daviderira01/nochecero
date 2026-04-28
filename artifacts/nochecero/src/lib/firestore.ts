@@ -166,6 +166,7 @@ function docToReport(d: QueryDocumentSnapshot<DocumentData>): Report {
     locationName: data.locationName ?? "",
     reporterName: data.reporterName ?? "Anónimo",
     reporterId: data.reporterId ?? null,
+    reporterRank: data.reporterRank ?? undefined,
     verified: data.verified ?? false,
     mediaUrls: data.mediaUrls ?? [],
     createdAt: data.createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
