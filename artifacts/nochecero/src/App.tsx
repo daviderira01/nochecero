@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
+import { Toaster as SonnerToaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "./contexts/AuthContext";
 import { Layout } from "./components/Layout";
@@ -74,6 +75,7 @@ function App() {
             <AppRouter />
           </WouterRouter>
           <Toaster />
+          <SonnerToaster position="top-center" theme="dark" richColors />
         </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>

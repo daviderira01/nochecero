@@ -50,8 +50,8 @@ export interface Comment {
   photoUrl: string | null;
   parentId: string | null;
   mentions: string[];
-  reactions: { confirm: number; dispute: number };
-  reactedBy: Record<string, "confirm" | "dispute">;
+  reactions: { confirm: number; dispute: number; share: number };
+  reactedBy: Record<string, "confirm" | "dispute" | "share">;
   createdAt: string;
 }
 
@@ -415,6 +415,7 @@ function docToComment(d: QueryDocumentSnapshot<DocumentData>): Comment {
     reactions: {
       confirm: data.reactions?.confirm ?? 0,
       dispute: data.reactions?.dispute ?? 0,
+      share: data.reactions?.share ?? 0,
     },
     reactedBy: data.reactedBy ?? {},
     createdAt: data.createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
@@ -500,7 +501,7 @@ export async function addComment(
     photoUrl: data.photoUrl ?? null,
     parentId: null,
     mentions: mentionUids,
-    reactions: { confirm: 0, dispute: 0 },
+    reactions: { confirm: 0, dispute: 0, share: 0 },
     reactedBy: {},
     createdAt: serverTimestamp(),
   });
@@ -539,7 +540,7 @@ export async function addReply(
     photoUrl: data.photoUrl ?? null,
     parentId,
     mentions: mentionUids,
-    reactions: { confirm: 0, dispute: 0 },
+    reactions: { confirm: 0, dispute: 0, share: 0 },
     reactedBy: {},
     createdAt: serverTimestamp(),
   });
@@ -556,15 +557,19 @@ export async function toggleReaction(
   reportId: string,
   commentId: string,
   uid: string,
-  reaction: "confirm" | "dispute"
+  reaction: "confirm" | "dispute" | "share"
 ): Promise<void> {
   const commentRef = doc(db, "reports", reportId, "comments", commentId);
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(commentRef);
     if (!snap.exists()) return;
     const data = snap.data();
-    const reactedBy: Record<string, "confirm" | "dispute"> = data.reactedBy ?? {};
-    const reactions = { confirm: data.reactions?.confirm ?? 0, dispute: data.reactions?.dispute ?? 0 };
+    const reactedBy: Record<string, "confirm" | "dispute" | "share"> = data.reactedBy ?? {};
+    const reactions = {
+      confirm: data.reactions?.confirm ?? 0,
+      dispute: data.reactions?.dispute ?? 0,
+      share: data.reactions?.share ?? 0,
+    };
     const prev = reactedBy[uid];
 
     if (prev === reaction) {

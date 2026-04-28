@@ -43,7 +43,7 @@ function CommentItem({ comment, reportId, reportAuthorId, replies, zone }: Comme
 
   const userReaction = user ? comment.reactedBy[user.uid] : undefined;
 
-  const handleReaction = async (reaction: "confirm" | "dispute") => {
+  const handleReaction = async (reaction: "confirm" | "dispute" | "share") => {
     if (!user) {
       toast({ title: "Inicia sesión para reaccionar", variant: "destructive" });
       return;
@@ -156,18 +156,18 @@ function CommentItem({ comment, reportId, reportAuthorId, replies, zone }: Comme
             </button>
 
             <button
-              onClick={() => {
-                if (navigator.share) {
-                  void navigator.share({ text: comment.text });
-                } else {
-                  void navigator.clipboard.writeText(comment.text);
-                }
-              }}
-              className="flex items-center gap-1 text-xs px-2 py-0.5 rounded transition-colors border border-border/50 hover:border-blue-500/40 hover:bg-blue-900/20 text-muted-foreground"
+              onClick={() => void handleReaction("share")}
+              disabled={reacting}
+              className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded transition-colors border ${
+                userReaction === "share"
+                  ? "border-blue-500/50 bg-blue-900/40 text-blue-400"
+                  : "border-border/50 hover:border-blue-500/40 hover:bg-blue-900/20 text-muted-foreground"
+              }`}
               data-testid={`btn-share-${comment.id}`}
             >
               <Share2 className="w-3 h-3" />
               <span>Compartir</span>
+              {comment.reactions.share > 0 && <span className="font-semibold">{comment.reactions.share}</span>}
             </button>
 
             {user && (
