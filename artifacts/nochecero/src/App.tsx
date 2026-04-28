@@ -21,6 +21,7 @@ import Admin from "@/pages/Admin";
 import Privacy from "@/pages/Privacy";
 import Terms from "@/pages/Terms";
 import Leaderboard from "@/pages/Leaderboard";
+import ReportDetail from "@/pages/ReportDetail";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -39,7 +40,7 @@ function AppRouter() {
         <Route path="/map" component={MapPage} />
         <Route path="/feed" component={Feed} />
         <Route path="/report" component={Report} />
-        <Route path="/report/:id">{(params) => <Report />}</Route>
+        <Route path="/report/:id" component={ReportDetail} />
         <Route path="/intel" component={Intel} />
         <Route path="/stats" component={Stats} />
         <Route path="/profile/:id" component={Profile} />

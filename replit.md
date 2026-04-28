@@ -45,6 +45,7 @@ Tagline: "Antes de que amanezca, tú ya sabes" / "Before dawn breaks, you alread
 - `/stats` — Statistics with Recharts bar/line charts
 - `/profile/:id` — User profile with reputation, Puntos Vigía points, rank badge, and progress bar
 - `/leaderboard` — Tabla de Vigías: top contributors ranked by Puntos Vigía, filterable by zone
+- `/report/:id` — Report detail view with full metadata and real-time CommentsSection
 - `/login` — Auth page (Firebase email + Google)
 - `/admin` — Admin moderation panel (protected)
 - `/privacy` — Privacy policy (ES/EN)

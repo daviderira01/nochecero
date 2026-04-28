@@ -39,6 +39,20 @@ export interface Report {
   updatedAt: string;
 }
 
+export interface Comment {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorRank: string;
+  text: string;
+  photoUrl: string | null;
+  parentId: string | null;
+  mentions: string[];
+  reactions: { confirm: number; dispute: number };
+  reactedBy: Record<string, "confirm" | "dispute">;
+  createdAt: string;
+}
+
 export interface IntelEntry {
   id: string;
   title: string;
@@ -381,6 +395,146 @@ export async function createUserProfile(uid: string, data: Record<string, unknow
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+}
+
+// ─── Comments ─────────────────────────────────────────────────────────────────
+
+function docToComment(d: QueryDocumentSnapshot<DocumentData>): Comment {
+  const data = d.data();
+  return {
+    id: d.id,
+    authorId: data.authorId ?? "",
+    authorName: data.authorName ?? "Anónimo",
+    authorRank: data.authorRank ?? "Observador",
+    text: data.text ?? "",
+    photoUrl: data.photoUrl ?? null,
+    parentId: data.parentId ?? null,
+    mentions: data.mentions ?? [],
+    reactions: {
+      confirm: data.reactions?.confirm ?? 0,
+      dispute: data.reactions?.dispute ?? 0,
+    },
+    reactedBy: data.reactedBy ?? {},
+    createdAt: data.createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
+  };
+}
+
+export function useComments(reportId: string, pageSize = 20) {
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(pageSize);
+
+  useEffect(() => {
+    if (!reportId) return;
+    setLoading(true);
+    const q = query(
+      collection(db, "reports", reportId, "comments"),
+      orderBy("createdAt", "asc"),
+      fsLimit(page + 1)
+    );
+    const unsub = onSnapshot(q, (snap) => {
+      const docs = snap.docs.slice(0, page);
+      setComments(docs.map(docToComment));
+      setHasMore(snap.docs.length > page);
+      setLoading(false);
+    });
+    return unsub;
+  }, [reportId, page]);
+
+  const loadMore = () => setPage((p) => p + pageSize);
+
+  return { comments, loading, hasMore, loadMore };
+}
+
+export async function addComment(
+  reportId: string,
+  data: {
+    authorId: string;
+    authorName: string;
+    authorRank: string;
+    text: string;
+    photoUrl?: string | null;
+    mentions?: string[];
+  }
+): Promise<string> {
+  const ref = await addDoc(collection(db, "reports", reportId, "comments"), {
+    ...data,
+    photoUrl: data.photoUrl ?? null,
+    parentId: null,
+    mentions: data.mentions ?? [],
+    reactions: { confirm: 0, dispute: 0 },
+    reactedBy: {},
+    createdAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export async function addReply(
+  reportId: string,
+  parentId: string,
+  data: {
+    authorId: string;
+    authorName: string;
+    authorRank: string;
+    text: string;
+    photoUrl?: string | null;
+    mentions?: string[];
+  }
+): Promise<string> {
+  const ref = await addDoc(collection(db, "reports", reportId, "comments"), {
+    ...data,
+    photoUrl: data.photoUrl ?? null,
+    parentId,
+    mentions: data.mentions ?? [],
+    reactions: { confirm: 0, dispute: 0 },
+    reactedBy: {},
+    createdAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export async function toggleReaction(
+  reportId: string,
+  commentId: string,
+  uid: string,
+  reaction: "confirm" | "dispute"
+): Promise<void> {
+  const commentRef = doc(db, "reports", reportId, "comments", commentId);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(commentRef);
+    if (!snap.exists()) return;
+    const data = snap.data();
+    const reactedBy: Record<string, "confirm" | "dispute"> = data.reactedBy ?? {};
+    const reactions = { confirm: data.reactions?.confirm ?? 0, dispute: data.reactions?.dispute ?? 0 };
+    const prev = reactedBy[uid];
+
+    if (prev === reaction) {
+      delete reactedBy[uid];
+      reactions[reaction] = Math.max(0, reactions[reaction] - 1);
+    } else {
+      if (prev) reactions[prev] = Math.max(0, reactions[prev] - 1);
+      reactedBy[uid] = reaction;
+      reactions[reaction] = (reactions[reaction] ?? 0) + 1;
+    }
+    tx.update(commentRef, { reactions, reactedBy });
+  });
+}
+
+export async function searchUsersByName(prefix: string, maxResults = 5): Promise<Array<{ id: string; displayName: string; rank: string }>> {
+  if (!prefix || prefix.length < 2) return [];
+  const q = query(
+    collection(db, "users"),
+    where("displayName", ">=", prefix),
+    where("displayName", "<=", prefix + "\uf8ff"),
+    fsLimit(maxResults)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({
+    id: d.id,
+    displayName: d.data().displayName ?? "Usuario",
+    rank: d.data().rank ?? "Observador",
+  }));
 }
 
 export async function seedFirestore() {
