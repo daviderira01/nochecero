@@ -397,10 +397,11 @@ function hashToCode(seed: string): string {
 
 async function generateUniqueReferralCode(uid: string): Promise<string> {
   let code = hashToCode(uid);
-  const q = query(collection(db, "users"), where("referralCode", "==", code), fsLimit(1));
-  const snap = await getDocs(q);
-  if (!snap.empty && snap.docs[0].id !== uid) {
-    code = hashToCode(uid + "_v2_" + uid.slice(-4));
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const q = query(collection(db, "users"), where("referralCode", "==", code), fsLimit(1));
+    const snap = await getDocs(q);
+    if (snap.empty || snap.docs[0].id === uid) break;
+    code = hashToCode(uid + `_v${attempt}_` + uid.slice(-4));
   }
   return code;
 }
@@ -765,11 +766,13 @@ export async function getReferredUsers(
     fsLimit(50)
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => ({
-    id: d.id,
-    displayName: (d.data().displayName as string) ?? "Ciudadano",
-    createdAt: d.data().createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
-  }));
+  return snap.docs
+    .filter((d) => d.data().referralProcessed === true)
+    .map((d) => ({
+      id: d.id,
+      displayName: (d.data().displayName as string) ?? "Ciudadano",
+      createdAt: d.data().createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
+    }));
 }
 
 export async function processPendingReferral(uid: string): Promise<void> {
