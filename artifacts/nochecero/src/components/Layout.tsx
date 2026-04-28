@@ -60,11 +60,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-2">
                 <Link href={`/profile/${user.id}`}>
                   <button
-                    className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
+                    className="flex items-center gap-2 hover:opacity-80 transition-opacity"
                     data-testid="link-profile"
                     title={`${user.displayName} · ${user.rank}`}
                   >
-                    <User className="w-5 h-5" />
+                    <User className="w-4 h-4 text-muted-foreground" />
+                    <span className="hidden sm:inline text-sm font-medium max-w-[100px] truncate">
+                      {user.displayName}
+                    </span>
                     <RankBadge rank={(user.rank as RankName) || "Observador"} size="sm" />
                   </button>
                 </Link>

@@ -13,7 +13,7 @@ const RANK_ICONS: Record<RankName, React.ElementType> = {
 interface RankBadgeProps {
   rank: RankName | string;
   points?: number;
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   showPoints?: boolean;
 }
 
@@ -22,6 +22,7 @@ export function RankBadge({ rank, points, size = "sm", showPoints = false }: Ran
   const Icon = RANK_ICONS[rank as RankName] ?? Eye;
 
   const sizeClasses = {
+    xs: { wrap: "px-1.5 py-0 text-[10px] gap-0.5", icon: "w-2.5 h-2.5" },
     sm: { wrap: "px-2 py-0.5 text-xs gap-1", icon: "w-3 h-3" },
     md: { wrap: "px-2.5 py-1 text-sm gap-1.5", icon: "w-3.5 h-3.5" },
     lg: { wrap: "px-3 py-1.5 text-base gap-2", icon: "w-4 h-4" },

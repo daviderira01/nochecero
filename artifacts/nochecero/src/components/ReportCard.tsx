@@ -3,7 +3,8 @@ import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
 import { MapPin, Clock, CheckCircle, AlertCircle } from "lucide-react";
 import { getIncidentConfig } from "@/utils/incidentTypes";
-import type { Report } from "@/lib/firestore";
+import type { Report, RankName } from "@/lib/firestore";
+import { RankBadge } from "./RankBadge";
 
 interface Props {
   report: Report;
@@ -72,7 +73,12 @@ export function ReportCard({ report }: Props) {
                 {timeAgo(report.createdAt)}
               </span>
               {report.reporterName && (
-                <span className="truncate">{report.reporterName}</span>
+                <span className="flex items-center gap-1.5 truncate">
+                  {report.reporterRank && (
+                    <RankBadge rank={report.reporterRank as RankName} size="xs" />
+                  )}
+                  <span className="truncate">{report.reporterName}</span>
+                </span>
               )}
             </div>
           </div>

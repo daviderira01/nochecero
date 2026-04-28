@@ -32,6 +32,7 @@ export interface Report {
   locationName: string;
   reporterName: string;
   reporterId: string | null;
+  reporterRank?: string;
   verified: boolean;
   mediaUrls: string[];
   createdAt: string;

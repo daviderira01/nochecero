@@ -119,6 +119,7 @@ export default function Report() {
         locationName: data.locationName ?? "",
         reporterName: data.anonymous ? "Anónimo" : data.reporterName,
         reporterId: data.anonymous ? null : (user?.uid ?? null),
+        reporterRank: (!data.anonymous && user?.rank) ? user.rank : undefined,
         mediaUrls,
       });
 
