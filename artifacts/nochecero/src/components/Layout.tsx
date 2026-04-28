@@ -5,6 +5,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { Shield, Map, Activity, FileText, Database, BarChart2, User, LogOut, Trophy } from "lucide-react";
 import { Button } from "./ui/button";
 import { RankBadge } from "./RankBadge";
+import { QuickReportFAB } from "./QuickReportFAB";
 import type { RankName } from "@/lib/firestore";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -89,6 +90,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main className="flex-1 flex flex-col">
         {children}
       </main>
+
+      <QuickReportFAB />
 
       <footer className="border-t border-border bg-card py-6 mt-auto">
         <div className="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
