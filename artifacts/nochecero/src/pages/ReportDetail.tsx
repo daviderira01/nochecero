@@ -2,13 +2,11 @@ import React, { useEffect, useState } from "react";
 import { useParams, Link } from "wouter";
 import { useTranslation } from "react-i18next";
 import {
-  MapPin, Clock, CheckCircle, AlertCircle, Shield, ArrowLeft, User
+  MapPin, Clock, CheckCircle, AlertCircle, ArrowLeft, User
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RankBadge } from "@/components/RankBadge";
-import { VerificationBadge } from "@/components/VerificationBadge";
 import { CommentsSection } from "@/components/CommentsSection";
 import { getReportById, type Report, type RankName } from "@/lib/firestore";
 import { getIncidentConfig } from "@/utils/incidentTypes";
