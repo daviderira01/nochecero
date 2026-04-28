@@ -183,6 +183,7 @@ function docToReport(d: QueryDocumentSnapshot<DocumentData>): Report {
     reporterName: data.reporterName ?? "Anónimo",
     reporterId: data.reporterId ?? null,
     reporterRank: data.reporterRank ?? undefined,
+    zone: data.zone ?? undefined,
     verified: data.verified ?? false,
     mediaUrls: data.mediaUrls ?? [],
     createdAt: data.createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
@@ -489,8 +490,7 @@ export async function addComment(
     ? doc(db, "reports", reportId, "comments", data.commentId)
     : doc(collection(db, "reports", reportId, "comments"));
 
-  const textMentions = parseMentionsFromText(data.text);
-  const allMentions = Array.from(new Set([...(data.mentions ?? []), ...textMentions]));
+  const mentionUids = Array.from(new Set(data.mentions ?? []));
 
   await setDoc(commentRef, {
     authorId: data.authorId,
@@ -499,14 +499,14 @@ export async function addComment(
     text: data.text,
     photoUrl: data.photoUrl ?? null,
     parentId: null,
-    mentions: allMentions,
+    mentions: mentionUids,
     reactions: { confirm: 0, dispute: 0 },
     reactedBy: {},
     createdAt: serverTimestamp(),
   });
 
-  if (allMentions.length > 0) {
-    void persistMentionNotifications(data.text, allMentions, data.authorName, reportId);
+  if (mentionUids.length > 0) {
+    void persistMentionNotifications(data.text, mentionUids, data.authorName, reportId);
   }
 
   return commentRef.id;
@@ -529,8 +529,7 @@ export async function addReply(
     ? doc(db, "reports", reportId, "comments", data.commentId)
     : doc(collection(db, "reports", reportId, "comments"));
 
-  const textMentions = parseMentionsFromText(data.text);
-  const allMentions = Array.from(new Set([...(data.mentions ?? []), ...textMentions]));
+  const mentionUids = Array.from(new Set(data.mentions ?? []));
 
   await setDoc(commentRef, {
     authorId: data.authorId,
@@ -539,23 +538,19 @@ export async function addReply(
     text: data.text,
     photoUrl: data.photoUrl ?? null,
     parentId,
-    mentions: allMentions,
+    mentions: mentionUids,
     reactions: { confirm: 0, dispute: 0 },
     reactedBy: {},
     createdAt: serverTimestamp(),
   });
 
-  if (allMentions.length > 0) {
-    void persistMentionNotifications(data.text, allMentions, data.authorName, reportId);
+  if (mentionUids.length > 0) {
+    void persistMentionNotifications(data.text, mentionUids, data.authorName, reportId);
   }
 
   return commentRef.id;
 }
 
-function parseMentionsFromText(text: string): string[] {
-  const matches = Array.from(text.matchAll(/@(\S+)/g), (m) => m[1]);
-  return matches.filter((m) => m.length >= 2);
-}
 
 export async function toggleReaction(
   reportId: string,
