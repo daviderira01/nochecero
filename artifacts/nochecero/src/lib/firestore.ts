@@ -386,17 +386,27 @@ export async function setUserProfile(uid: string, data: Record<string, unknown>)
   await updateDoc(doc(db, "users", uid), { ...data, updatedAt: serverTimestamp() });
 }
 
-function generateReferralCode(uid: string): string {
+function hashToCode(seed: string): string {
   let hash = 0x811c9dc5;
-  for (let i = 0; i < uid.length; i++) {
-    hash ^= uid.charCodeAt(i);
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
   return "VIGIA-" + (hash >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(0, 6);
 }
 
+async function generateUniqueReferralCode(uid: string): Promise<string> {
+  let code = hashToCode(uid);
+  const q = query(collection(db, "users"), where("referralCode", "==", code), fsLimit(1));
+  const snap = await getDocs(q);
+  if (!snap.empty && snap.docs[0].id !== uid) {
+    code = hashToCode(uid + "_v2_" + uid.slice(-4));
+  }
+  return code;
+}
+
 export async function createUserProfile(uid: string, data: Record<string, unknown>) {
-  const referralCode = generateReferralCode(uid);
+  const referralCode = await generateUniqueReferralCode(uid);
   await setDoc(doc(db, "users", uid), {
     ...data,
     referralCode,
@@ -760,4 +770,13 @@ export async function getReferredUsers(
     displayName: (d.data().displayName as string) ?? "Ciudadano",
     createdAt: d.data().createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
   }));
+}
+
+export async function processPendingReferral(uid: string): Promise<void> {
+  const snap = await getDoc(doc(db, "users", uid));
+  if (!snap.exists()) return;
+  const data = snap.data();
+  if (!data.referredBy || data.referralProcessed === true) return;
+  if (data.suspiciousDevice === true) return;
+  await processReferralReward(uid, data.referredBy as string);
 }

@@ -74,14 +74,16 @@ export default function Login() {
     }
     try {
       await registerWithEmail(data.email, data.password, data.displayName, data.referralCode || undefined);
-      const hasReferral = data.referralCode && data.referralCode.trim().length > 0;
-      toast({
-        title: "Cuenta creada exitosamente",
-        description: hasReferral ? "+50 Puntos de bienvenida aplicados" : undefined,
-      });
+      toast({ title: "Cuenta creada exitosamente" });
       setLocation("/");
     } catch (err: unknown) {
       const msg = (err as { code?: string })?.code;
+      if (msg === "auth/invalid-referral-code") {
+        registerForm.setError("referralCode", {
+          message: "Código de referido no encontrado. Verifica el código e intenta de nuevo.",
+        });
+        return;
+      }
       const friendly =
         msg === "auth/email-already-in-use"
           ? "Este correo ya está registrado"

@@ -15,8 +15,8 @@ import {
   createUserProfile,
   consumeMentionNotifications,
   getReferralCodeOwner,
-  processReferralReward,
   updateDeviceFingerprint,
+  processPendingReferral,
 } from "@/lib/firestore";
 import { initMessaging } from "@/lib/messaging";
 import { toast } from "sonner";
@@ -102,6 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const profile = await getUserProfile(fbUser.uid);
           setUser(firebaseUserToNocheCero(fbUser, profile));
+
           consumeMentionNotifications(fbUser.uid).then((notifs) => {
             notifs.forEach((n) => {
               toast(`📢 ${n.fromName} te mencionó`, {
@@ -112,7 +113,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }).catch(() => {});
 
           const fingerprint = computeDeviceFingerprint();
-          updateDeviceFingerprint(fbUser.uid, fingerprint).catch(() => {});
+          await updateDeviceFingerprint(fbUser.uid, fingerprint).catch(() => {});
+          processPendingReferral(fbUser.uid).catch(() => {});
         } catch {
           setUser(firebaseUserToNocheCero(fbUser, null));
         }
@@ -156,7 +158,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   ) => {
     let referrerUid: string | null = null;
     if (referralCode && referralCode.trim()) {
-      referrerUid = await getReferralCodeOwner(referralCode.trim()).catch(() => null);
+      referrerUid = await getReferralCodeOwner(referralCode.trim());
+      if (!referrerUid) {
+        throw Object.assign(new Error("Referral code not found"), { code: "auth/invalid-referral-code" });
+      }
     }
 
     const cred = await createUserWithEmailAndPassword(auth, email, password);
@@ -169,10 +174,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       language: "es",
       ...(referrerUid ? { referredBy: referrerUid } : {}),
     });
-
-    if (referrerUid) {
-      processReferralReward(cred.user.uid, referrerUid).catch(() => {});
-    }
 
     const profile = await getUserProfile(cred.user.uid);
     setUser(firebaseUserToNocheCero(cred.user, profile));
