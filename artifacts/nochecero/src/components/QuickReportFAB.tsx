@@ -38,6 +38,7 @@ export function QuickReportFAB() {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [incidentType, setIncidentType] = useState<IncidentType>("homicide");
   const [title, setTitle] = useState("");
@@ -52,9 +53,7 @@ export function QuickReportFAB() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const isHidden = HIDDEN_ROUTES.some(
-    (r) => location === r || location.startsWith(r + "/")
-  );
+  const isHidden = HIDDEN_ROUTES.some((r) => location === r);
 
   const resetState = useCallback(() => {
     setStep(1);
@@ -64,6 +63,7 @@ export function QuickReportFAB() {
     setPhoto(null);
     if (photoPreview) URL.revokeObjectURL(photoPreview);
     setPhotoPreview(null);
+    setSubmitError(null);
   }, [photoPreview]);
 
   const handleOpenChange = (v: boolean) => {
@@ -132,6 +132,7 @@ export function QuickReportFAB() {
   const handleSubmit = async () => {
     if (!user) return;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       const tempId = `quick_${Date.now()}`;
       let mediaUrls: string[] = [];
@@ -156,7 +157,7 @@ export function QuickReportFAB() {
       toast("Reporte enviado", { description: "+10 Puntos Vigía", richColors: true });
       setOpen(false);
     } catch {
-      toast.error("Error al enviar el reporte", { description: "Inténtalo de nuevo." });
+      setSubmitError("No se pudo enviar el reporte. Inténtalo de nuevo.");
     } finally {
       setSubmitting(false);
     }
@@ -240,10 +241,11 @@ export function QuickReportFAB() {
                   fileRef={fileRef}
                   onPhotoChange={handlePhotoChange}
                   onRemovePhoto={removePhoto}
-                  onBack={() => setStep(2)}
+                  onBack={() => { setStep(2); setSubmitError(null); }}
                   onSubmit={handleSubmit}
                   submitting={submitting}
                   canSubmit={canSubmit}
+                  submitError={submitError}
                 />
               )}
             </div>
@@ -460,9 +462,10 @@ interface Step3Props {
   onSubmit: () => void;
   submitting: boolean;
   canSubmit: boolean;
+  submitError: string | null;
 }
 
-function Step3({ photo, photoPreview, fileRef, onPhotoChange, onRemovePhoto, onBack, onSubmit, submitting, canSubmit }: Step3Props) {
+function Step3({ photo, photoPreview, fileRef, onPhotoChange, onRemovePhoto, onBack, onSubmit, submitting, canSubmit, submitError }: Step3Props) {
   return (
     <div className="p-4 flex flex-col gap-4">
       <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
@@ -499,6 +502,12 @@ function Step3({ photo, photoPreview, fileRef, onPhotoChange, onRemovePhoto, onB
           </button>
         )}
       </div>
+
+      {submitError && (
+        <p className="text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2" data-testid="quick-submit-error">
+          {submitError}
+        </p>
+      )}
 
       <div className="flex gap-2">
         <Button variant="outline" onClick={onBack} className="flex-none w-[72px]" data-testid="quick-btn-back-step2">
