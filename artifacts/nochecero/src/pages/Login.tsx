@@ -3,12 +3,19 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocation } from "wouter";
-import { Shield, Mail, Lock, LogIn, UserPlus, Eye, EyeOff } from "lucide-react";
+import { Shield, Mail, Lock, LogIn, UserPlus, Eye, EyeOff, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import DISPOSABLE_EMAIL_DOMAINS from "@/data/disposable-email-domains";
+
+function isDisposableEmail(email: string): boolean {
+  const domain = email.split("@")[1]?.toLowerCase().trim();
+  if (!domain) return false;
+  return DISPOSABLE_EMAIL_DOMAINS.includes(domain);
+}
 
 const loginSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -19,6 +26,7 @@ const registerSchema = z.object({
   displayName: z.string().min(2, "Mínimo 2 caracteres"),
   email: z.string().email("Email inválido"),
   password: z.string().min(6, "Mínimo 6 caracteres"),
+  referralCode: z.string().optional(),
 });
 
 type LoginData = z.infer<typeof loginSchema>;
@@ -39,7 +47,7 @@ export default function Login() {
 
   const registerForm = useForm<RegisterData>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { displayName: "", email: "", password: "" },
+    defaultValues: { displayName: "", email: "", password: "", referralCode: "" },
   });
 
   const onLogin = async (data: LoginData) => {
@@ -58,9 +66,19 @@ export default function Login() {
   };
 
   const onRegister = async (data: RegisterData) => {
+    if (isDisposableEmail(data.email)) {
+      registerForm.setError("email", {
+        message: "Este dominio de correo no está permitido. Usa un correo permanente.",
+      });
+      return;
+    }
     try {
-      await registerWithEmail(data.email, data.password, data.displayName);
-      toast({ title: "Cuenta creada exitosamente" });
+      await registerWithEmail(data.email, data.password, data.displayName, data.referralCode || undefined);
+      const hasReferral = data.referralCode && data.referralCode.trim().length > 0;
+      toast({
+        title: "Cuenta creada exitosamente",
+        description: hasReferral ? "+50 Puntos de bienvenida aplicados" : undefined,
+      });
       setLocation("/");
     } catch (err: unknown) {
       const msg = (err as { code?: string })?.code;
@@ -93,7 +111,6 @@ export default function Login() {
           <p className="text-sm text-muted-foreground mt-1">Plataforma de Seguridad Ciudadana</p>
         </div>
 
-        {/* Mode toggle */}
         <div className="flex rounded-lg border border-border mb-6 overflow-hidden">
           <button
             className={`flex-1 py-2 text-sm font-medium transition-colors ${mode === "login" ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
@@ -192,11 +209,13 @@ export default function Login() {
                     placeholder="correo@ejemplo.com"
                     className="pl-9"
                     {...registerForm.register("email")}
-                    data-testid="input-email"
+                    data-testid="input-reg-email"
                   />
                 </div>
                 {registerForm.formState.errors.email && (
-                  <p className="text-xs text-destructive">{registerForm.formState.errors.email.message}</p>
+                  <p className="text-xs text-destructive" data-testid="error-disposable-email">
+                    {registerForm.formState.errors.email.message}
+                  </p>
                 )}
               </div>
 
@@ -224,6 +243,23 @@ export default function Login() {
                 </div>
                 {registerForm.formState.errors.password && (
                   <p className="text-xs text-destructive">{registerForm.formState.errors.password.message}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="referralCode" className="flex items-center gap-1.5">
+                  <Gift className="w-3.5 h-3.5 text-primary" />
+                  Código de referido <span className="text-muted-foreground font-normal">(opcional)</span>
+                </Label>
+                <Input
+                  id="referralCode"
+                  placeholder="VIGIA-XXXXXX"
+                  className="uppercase tracking-widest font-mono"
+                  {...registerForm.register("referralCode")}
+                  data-testid="input-referral-code"
+                />
+                {registerForm.formState.errors.referralCode && (
+                  <p className="text-xs text-destructive">{registerForm.formState.errors.referralCode.message}</p>
                 )}
               </div>
 

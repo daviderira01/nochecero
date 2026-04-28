@@ -10,7 +10,14 @@ import {
   User,
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-import { getUserProfile, createUserProfile, consumeMentionNotifications } from "@/lib/firestore";
+import {
+  getUserProfile,
+  createUserProfile,
+  consumeMentionNotifications,
+  getReferralCodeOwner,
+  processReferralReward,
+  updateDeviceFingerprint,
+} from "@/lib/firestore";
 import { initMessaging } from "@/lib/messaging";
 import { toast } from "sonner";
 
@@ -29,6 +36,8 @@ export interface NocheCeroUser {
   verifiedReports: number;
   language: string;
   createdAt: string;
+  referralCode?: string;
+  suspiciousDevice?: boolean;
 }
 
 interface AuthContextType {
@@ -37,13 +46,28 @@ interface AuthContextType {
   loading: boolean;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
-  registerWithEmail: (email: string, password: string, displayName: string) => Promise<void>;
+  registerWithEmail: (email: string, password: string, displayName: string, referralCode?: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const googleProvider = new GoogleAuthProvider();
+
+function computeDeviceFingerprint(): string {
+  const raw = [
+    navigator.userAgent,
+    String(screen.width),
+    String(screen.height),
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  ].join("|");
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < raw.length; i++) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16);
+}
 
 function firebaseUserToNocheCero(fbUser: User, profile?: Record<string, unknown> | null): NocheCeroUser {
   return {
@@ -61,6 +85,8 @@ function firebaseUserToNocheCero(fbUser: User, profile?: Record<string, unknown>
     verifiedReports: (profile?.verifiedReports as number) ?? 0,
     language: (profile?.language as string) ?? "es",
     createdAt: (profile?.createdAt as string) ?? new Date().toISOString(),
+    referralCode: (profile?.referralCode as string) ?? undefined,
+    suspiciousDevice: (profile?.suspiciousDevice as boolean) ?? false,
   };
 }
 
@@ -84,6 +110,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               });
             });
           }).catch(() => {});
+
+          const fingerprint = computeDeviceFingerprint();
+          updateDeviceFingerprint(fbUser.uid, fingerprint).catch(() => {});
         } catch {
           setUser(firebaseUserToNocheCero(fbUser, null));
         }
@@ -119,7 +148,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(firebaseUserToNocheCero(cred.user, profile));
   };
 
-  const registerWithEmail = async (email: string, password: string, displayName: string) => {
+  const registerWithEmail = async (
+    email: string,
+    password: string,
+    displayName: string,
+    referralCode?: string
+  ) => {
+    let referrerUid: string | null = null;
+    if (referralCode && referralCode.trim()) {
+      referrerUid = await getReferralCodeOwner(referralCode.trim()).catch(() => null);
+    }
+
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName });
     await createUserProfile(cred.user.uid, {
@@ -128,7 +167,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       avatarUrl: null,
       zone: "Colombia",
       language: "es",
+      ...(referrerUid ? { referredBy: referrerUid } : {}),
     });
+
+    if (referrerUid) {
+      processReferralReward(cred.user.uid, referrerUid).catch(() => {});
+    }
+
     const profile = await getUserProfile(cred.user.uid);
     setUser(firebaseUserToNocheCero(cred.user, profile));
   };

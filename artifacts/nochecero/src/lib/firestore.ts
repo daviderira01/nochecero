@@ -113,6 +113,7 @@ export async function awardPoints(uid: string, amount: number, _reason?: string)
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(userRef);
       if (!snap.exists()) return;
+      if (snap.data().suspiciousDevice === true) return;
       const current = (snap.data().points as number) ?? 0;
       const newPoints = Math.max(0, current + amount);
       const newRank = calculateRank(newPoints);
@@ -385,9 +386,23 @@ export async function setUserProfile(uid: string, data: Record<string, unknown>)
   await updateDoc(doc(db, "users", uid), { ...data, updatedAt: serverTimestamp() });
 }
 
+function generateReferralCode(uid: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < uid.length; i++) {
+    hash ^= uid.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return "VIGIA-" + (hash >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(0, 6);
+}
+
 export async function createUserProfile(uid: string, data: Record<string, unknown>) {
+  const referralCode = generateReferralCode(uid);
   await setDoc(doc(db, "users", uid), {
     ...data,
+    referralCode,
+    referralProcessed: false,
+    suspiciousDevice: false,
+    phoneVerified: false,
     points: 0,
     rank: "Observador",
     reputationScore: 0,
@@ -662,4 +677,87 @@ export async function seedFirestore() {
   await Promise.all(
     seedIntel.map((i) => addDoc(collection(db, "intel"), { ...i, createdAt: serverTimestamp() }))
   );
+}
+
+// ─── Referral system ──────────────────────────────────────────────────────────
+
+export async function getReferralCodeOwner(code: string): Promise<string | null> {
+  if (!code || code.trim().length < 3) return null;
+  const q = query(
+    collection(db, "users"),
+    where("referralCode", "==", code.trim().toUpperCase()),
+    fsLimit(1)
+  );
+  const snap = await getDocs(q);
+  if (snap.empty) return null;
+  return snap.docs[0].id;
+}
+
+export async function processReferralReward(newUid: string, referrerUid: string): Promise<void> {
+  if (!newUid || !referrerUid || newUid === referrerUid) return;
+  const newUserRef = doc(db, "users", newUid);
+  const referrerRef = doc(db, "users", referrerUid);
+  await runTransaction(db, async (tx) => {
+    const newSnap = await tx.get(newUserRef);
+    if (!newSnap.exists()) return;
+    if (newSnap.data().referralProcessed === true) return;
+    if (newSnap.data().suspiciousDevice === true) return;
+
+    const newPoints = ((newSnap.data().points as number) ?? 0) + 50;
+    tx.update(newUserRef, {
+      points: newPoints,
+      rank: calculateRank(newPoints),
+      referralProcessed: true,
+      updatedAt: serverTimestamp(),
+    });
+
+    const refSnap = await tx.get(referrerRef);
+    if (refSnap.exists() && refSnap.data().suspiciousDevice !== true) {
+      const refPoints = ((refSnap.data().points as number) ?? 0) + 180;
+      tx.update(referrerRef, {
+        points: refPoints,
+        rank: calculateRank(refPoints),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  });
+}
+
+export async function updateDeviceFingerprint(uid: string, fingerprint: string): Promise<void> {
+  if (!uid || !fingerprint) return;
+  const userRef = doc(db, "users", uid);
+  const snap = await getDoc(userRef);
+  if (!snap.exists()) return;
+  if (snap.data().deviceFingerprint) return;
+
+  const q = query(
+    collection(db, "users"),
+    where("deviceFingerprint", "==", fingerprint),
+    fsLimit(2)
+  );
+  const existing = await getDocs(q);
+  const isSuspicious = existing.docs.some((d) => d.id !== uid);
+
+  await updateDoc(userRef, {
+    deviceFingerprint: fingerprint,
+    suspiciousDevice: isSuspicious,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function getReferredUsers(
+  uid: string
+): Promise<Array<{ id: string; displayName: string; createdAt: string }>> {
+  const q = query(
+    collection(db, "users"),
+    where("referredBy", "==", uid),
+    orderBy("createdAt", "desc"),
+    fsLimit(50)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({
+    id: d.id,
+    displayName: (d.data().displayName as string) ?? "Ciudadano",
+    createdAt: d.data().createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
+  }));
 }
