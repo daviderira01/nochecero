@@ -43,8 +43,9 @@ Tagline: "Antes de que amanezca, tú ya sabes" / "Before dawn breaks, you alread
 - `/report` — Submit incident report form (10 incident types)
 - `/intel` — Citizen intelligence entries with credibility scores
 - `/stats` — Statistics with Recharts bar/line charts
-- `/profile/:id` — User profile with reputation and report history
-- `/login` — Auth page (mock auth; Firebase-ready)
+- `/profile/:id` — User profile with reputation, Puntos Vigía points, rank badge, and progress bar
+- `/leaderboard` — Tabla de Vigías: top contributors ranked by Puntos Vigía, filterable by zone
+- `/login` — Auth page (Firebase email + Google)
 - `/admin` — Admin moderation panel (protected)
 - `/privacy` — Privacy policy (ES/EN)
 - `/terms` — Terms of service (ES/EN)
@@ -52,6 +53,22 @@ Tagline: "Antes de que amanezca, tú ya sabes" / "Before dawn breaks, you alread
 ## Incident Types
 
 homicide, massacre, explosive, drone_attack, armed_confrontation, kidnapping, extortion, infrastructure_attack, armed_strike, displacement
+
+## Puntos Vigía System
+
+Points awarded for community actions, stored atomically in Firestore:
+- Submit a report: +10 pts
+- Report verified by admin: +50 pts
+- Comment confirmed: +5 pts
+
+Rank thresholds (calculated by `calculateRank()` in `firestore.ts`):
+- Observador: 0 pts
+- Vigía: 100 pts
+- Centinela: 500 pts
+- Guardián: 1500 pts
+- Elite Nocturno: 5000 pts
+
+`RankBadge` component at `artifacts/nochecero/src/components/RankBadge.tsx` — renders rank icon/color inline.
 
 ## Verification Levels
 

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { getIncidentConfig } from "@/utils/incidentTypes";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { getReportById, awardPoints } from "@/lib/firestore";
 import {
   useListReports,
   useUpdateReport,
@@ -41,9 +42,19 @@ export default function Admin() {
     updateReport.mutate(
       { id, data: { status } },
       {
-        onSuccess: () => {
+        onSuccess: async () => {
           toast({ title: `Reporte ${status === "verified" ? "verificado" : "rechazado"}` });
           queryClient.invalidateQueries({ queryKey: getListReportsQueryKey({ limit: 50, offset: 0 }) });
+          if (status === "verified") {
+            try {
+              const firestoreReport = await getReportById(id);
+              if (firestoreReport?.reporterId) {
+                await awardPoints(firestoreReport.reporterId, 50, "report_verified");
+              }
+            } catch {
+              // Non-critical — silently ignore
+            }
+          }
         },
         onError: () => toast({ title: "Error al actualizar", variant: "destructive" }),
       }

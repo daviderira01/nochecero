@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { INCIDENT_CONFIGS } from "@/utils/incidentTypes";
 import { useAuth } from "@/contexts/AuthContext";
-import { createReport } from "@/lib/firestore";
+import { createReport, awardPoints } from "@/lib/firestore";
 import { uploadReportPhoto } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 
@@ -122,8 +122,12 @@ export default function Report() {
         mediaUrls,
       });
 
+      if (!data.anonymous && user?.uid) {
+        await awardPoints(user.uid, 10, "report_submitted");
+      }
+
       setSubmitted(true);
-      toast({ title: "Reporte enviado exitosamente" });
+      toast({ title: "Reporte enviado exitosamente", description: !data.anonymous && user ? "+10 Puntos Vigía" : undefined });
     } catch {
       toast({ title: "Error al enviar el reporte. Intente de nuevo.", variant: "destructive" });
     } finally {

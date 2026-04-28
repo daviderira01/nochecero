@@ -2,8 +2,10 @@ import React from "react";
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../contexts/AuthContext";
-import { Shield, Map, Activity, FileText, Database, BarChart2, User, LogOut } from "lucide-react";
+import { Shield, Map, Activity, FileText, Database, BarChart2, User, LogOut, Trophy } from "lucide-react";
 import { Button } from "./ui/button";
+import { RankBadge } from "./RankBadge";
+import type { RankName } from "@/lib/firestore";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { t, i18n } = useTranslation();
@@ -37,6 +39,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Link href="/stats" className="flex items-center gap-2 text-sm font-medium hover:text-primary transition-colors" data-testid="link-stats">
               <BarChart2 className="w-4 h-4" /> {t("nav.stats")}
             </Link>
+            <Link href="/leaderboard" className="flex items-center gap-2 text-sm font-medium hover:text-primary transition-colors" data-testid="link-leaderboard">
+              <Trophy className="w-4 h-4" /> Vigías
+            </Link>
           </nav>
 
           <div className="flex items-center gap-4">
@@ -54,9 +59,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
             {user ? (
               <div className="flex items-center gap-2">
                 <Link href={`/profile/${user.id}`}>
-                  <Button variant="ghost" size="icon" data-testid="link-profile">
+                  <button
+                    className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
+                    data-testid="link-profile"
+                    title={`${user.displayName} · ${user.rank}`}
+                  >
                     <User className="w-5 h-5" />
-                  </Button>
+                    <RankBadge rank={(user.rank as RankName) || "Observador"} size="sm" />
+                  </button>
                 </Link>
                 <Button variant="ghost" size="icon" onClick={() => void logout()} data-testid="button-logout">
                   <LogOut className="w-5 h-5" />
@@ -81,6 +91,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
           <div>&copy; {new Date().getFullYear()} NocheCero. {t("app.tagline")}.</div>
           <div className="flex gap-4">
+            <Link href="/leaderboard" className="hover:text-primary transition-colors" data-testid="link-footer-leaderboard">Tabla de Vigías</Link>
             <Link href="/privacy" className="hover:text-primary transition-colors" data-testid="link-privacy">Privacidad</Link>
             <Link href="/terms" className="hover:text-primary transition-colors" data-testid="link-terms">Términos</Link>
           </div>

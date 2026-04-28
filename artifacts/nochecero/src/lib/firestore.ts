@@ -16,6 +16,8 @@ import {
   QueryDocumentSnapshot,
   DocumentData,
   onSnapshot,
+  runTransaction,
+  increment,
 } from "firebase/firestore";
 import { useEffect, useState, useCallback } from "react";
 import { db } from "./firebase";
@@ -47,6 +49,109 @@ export interface IntelEntry {
   tags: string[];
   createdAt: string;
 }
+
+export interface LeaderboardEntry {
+  id: string;
+  displayName: string;
+  points: number;
+  rank: string;
+  zone: string;
+  totalReports: number;
+  verifiedReports: number;
+}
+
+// ─── Rank system ─────────────────────────────────────────────────────────────
+
+export const RANKS = [
+  { name: "Observador",     min: 0,    color: "text-slate-400",   bg: "bg-slate-800/60" },
+  { name: "Vigía",          min: 100,  color: "text-blue-400",    bg: "bg-blue-900/60" },
+  { name: "Centinela",      min: 500,  color: "text-green-400",   bg: "bg-green-900/60" },
+  { name: "Guardián",       min: 1500, color: "text-yellow-400",  bg: "bg-yellow-900/60" },
+  { name: "Elite Nocturno", min: 5000, color: "text-primary",     bg: "bg-primary/20" },
+] as const;
+
+export type RankName = typeof RANKS[number]["name"];
+
+export function calculateRank(points: number): RankName {
+  for (let i = RANKS.length - 1; i >= 0; i--) {
+    if (points >= RANKS[i].min) return RANKS[i].name;
+  }
+  return "Observador";
+}
+
+export function getRankInfo(rankName: RankName) {
+  return RANKS.find((r) => r.name === rankName) ?? RANKS[0];
+}
+
+export function getNextRank(points: number) {
+  for (let i = 0; i < RANKS.length; i++) {
+    if (points < RANKS[i].min) return RANKS[i];
+  }
+  return null;
+}
+
+export async function awardPoints(uid: string, amount: number, _reason?: string) {
+  try {
+    const userRef = doc(db, "users", uid);
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(userRef);
+      if (!snap.exists()) return;
+      const current = (snap.data().points as number) ?? 0;
+      const newPoints = Math.max(0, current + amount);
+      const newRank = calculateRank(newPoints);
+      tx.update(userRef, {
+        points: newPoints,
+        rank: newRank,
+        updatedAt: serverTimestamp(),
+      });
+    });
+  } catch (err) {
+    console.warn("[awardPoints] failed:", err);
+  }
+}
+
+// ─── Leaderboard ─────────────────────────────────────────────────────────────
+
+export function useLeaderboard(zone?: string) {
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    let q = query(
+      collection(db, "users"),
+      orderBy("points", "desc"),
+      fsLimit(20)
+    );
+    if (zone) {
+      q = query(
+        collection(db, "users"),
+        where("zone", "==", zone),
+        orderBy("points", "desc"),
+        fsLimit(20)
+      );
+    }
+    const unsub = onSnapshot(q, (snap) => {
+      setEntries(
+        snap.docs.map((d) => ({
+          id: d.id,
+          displayName: (d.data().displayName as string) ?? "Ciudadano",
+          points: (d.data().points as number) ?? 0,
+          rank: (d.data().rank as string) ?? "Observador",
+          zone: (d.data().zone as string) ?? "",
+          totalReports: (d.data().totalReports as number) ?? 0,
+          verifiedReports: (d.data().verifiedReports as number) ?? 0,
+        }))
+      );
+      setLoading(false);
+    });
+    return unsub;
+  }, [zone]);
+
+  return { entries, loading };
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function docToReport(d: QueryDocumentSnapshot<DocumentData>): Report {
   const data = d.data();
@@ -81,6 +186,8 @@ function docToIntel(d: QueryDocumentSnapshot<DocumentData>): IntelEntry {
     createdAt: data.createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
   };
 }
+
+// ─── Hooks ────────────────────────────────────────────────────────────────────
 
 export function useReports(opts?: { type?: string; pageSize?: number }) {
   const [reports, setReports] = useState<Report[]>([]);
@@ -223,6 +330,8 @@ export function useIntel(onlyVerified = false) {
   return { entries, loading };
 }
 
+// ─── Mutations ────────────────────────────────────────────────────────────────
+
 export async function createReport(data: Omit<Report, "id" | "createdAt" | "updatedAt" | "verified">) {
   const docRef = await addDoc(collection(db, "reports"), {
     ...data,
@@ -247,6 +356,12 @@ export async function getUserProfile(uid: string) {
   return { id: snap.id, ...snap.data() };
 }
 
+export async function getReportById(id: string): Promise<Report | null> {
+  const snap = await getDoc(doc(db, "reports", id));
+  if (!snap.exists()) return null;
+  return docToReport(snap as QueryDocumentSnapshot<DocumentData>);
+}
+
 export async function setUserProfile(uid: string, data: Record<string, unknown>) {
   await updateDoc(doc(db, "users", uid), { ...data, updatedAt: serverTimestamp() });
 }
@@ -255,6 +370,8 @@ export async function createUserProfile(uid: string, data: Record<string, unknow
   const { setDoc } = await import("firebase/firestore");
   await setDoc(doc(db, "users", uid), {
     ...data,
+    points: 0,
+    rank: "Observador",
     reputationScore: 0,
     totalReports: 0,
     verifiedReports: 0,

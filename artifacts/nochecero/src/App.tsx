@@ -20,6 +20,7 @@ import Login from "@/pages/Login";
 import Admin from "@/pages/Admin";
 import Privacy from "@/pages/Privacy";
 import Terms from "@/pages/Terms";
+import Leaderboard from "@/pages/Leaderboard";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -46,6 +47,7 @@ function AppRouter() {
         <Route path="/admin" component={Admin} />
         <Route path="/privacy" component={Privacy} />
         <Route path="/terms" component={Terms} />
+        <Route path="/leaderboard" component={Leaderboard} />
         <Route>
           <div className="flex-1 flex items-center justify-center flex-col gap-4">
             <h1 className="text-6xl font-bold text-primary" data-testid="text-404">404</h1>

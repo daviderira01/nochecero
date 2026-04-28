@@ -1,6 +1,7 @@
 import React, { useState } from "react";
+import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
-import { BarChart2, TrendingUp, Activity } from "lucide-react";
+import { BarChart2, TrendingUp, Activity, Trophy } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -95,6 +96,20 @@ export default function Stats() {
           ))
         }
       </div>
+
+      {/* Leaderboard CTA */}
+      <Link href="/leaderboard">
+        <div className="flex items-center justify-between border border-primary/30 rounded-lg p-4 bg-primary/5 hover:bg-primary/10 transition-colors cursor-pointer mb-8" data-testid="card-leaderboard-cta">
+          <div className="flex items-center gap-3">
+            <Trophy className="w-5 h-5 text-primary" />
+            <div>
+              <div className="font-semibold text-sm">Tabla de Vigías</div>
+              <div className="text-xs text-muted-foreground">Top contribuidores de la comunidad</div>
+            </div>
+          </div>
+          <span className="text-xs text-primary font-semibold">Ver ranking →</span>
+        </div>
+      </Link>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* By Type */}

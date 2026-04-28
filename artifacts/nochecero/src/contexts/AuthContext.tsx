@@ -22,6 +22,8 @@ export interface NocheCeroUser {
   zone: string;
   verificationLevel: "anonymous" | "verified_citizen" | "verified_journalist" | "official_source";
   reputationScore: number;
+  points: number;
+  rank: string;
   totalReports: number;
   verifiedReports: number;
   language: string;
@@ -52,6 +54,8 @@ function firebaseUserToNocheCero(fbUser: User, profile?: Record<string, unknown>
     zone: (profile?.zone as string) ?? "Colombia",
     verificationLevel: (profile?.verificationLevel as NocheCeroUser["verificationLevel"]) ?? "anonymous",
     reputationScore: (profile?.reputationScore as number) ?? 0,
+    points: (profile?.points as number) ?? 0,
+    rank: (profile?.rank as string) ?? "Observador",
     totalReports: (profile?.totalReports as number) ?? 0,
     verifiedReports: (profile?.verifiedReports as number) ?? 0,
     language: (profile?.language as string) ?? "es",
